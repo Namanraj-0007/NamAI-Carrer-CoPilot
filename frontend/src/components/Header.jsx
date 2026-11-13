@@ -1,55 +1,132 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { 
   Bars3Icon, 
-  XMarkIcon 
+  XMarkIcon,
+  SunIcon,
+  MoonIcon,
+  SparklesIcon,
+  ArrowRightIcon
 } from '@heroicons/react/24/outline';
 
 export function Header({ darkMode, setDarkMode }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+
+  const navLinks = [
+    { name: 'Home', path: '/' },
+    { name: 'Analyze Resume', path: '/upload' },
+    { name: 'Dashboard', path: '/dashboard' },
+  ];
+
   return (
-    <header className="backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 sticky top-0 z-50 border-b border-slate-200/50 dark:border-slate-700/50 shadow-sm">
-      <nav className="container mx-auto px-6 py-4">
-        <div className="flex justify-between items-center">
-          <Link to="/" className="text-3xl font-black bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent drop-shadow-lg">
-            NamAI Career Copilot
+    <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/75 dark:bg-slate-950/75 border-b border-slate-200/60 dark:border-slate-800/60 transition-colors">
+      <nav className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+        <div className="flex h-18 items-center justify-between py-4">
+          {/* Brand */}
+          <Link to="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+              <SparklesIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-xl font-extrabold tracking-tight gradient-text">
+                NamAI Copilot
+              </span>
+              <div className="flex items-center gap-1.5 -mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider uppercase">Career AI</span>
+              </div>
+            </div>
           </Link>
           
-          <div className="hidden lg:flex items-center space-x-8">
-            <Link to="/" className="text-lg font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-300 hover:scale-105">
-              Home
-            </Link>
-            <Link to="/upload" className="text-lg font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-300 hover:scale-105">
-              Analyze Resume
-            </Link>
-            <Link to="/dashboard" className="text-lg font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-300 hover:scale-105">
-              Dashboard
-            </Link>
+          {/* Desktop Navigation Links */}
+          <div className="hidden md:flex items-center space-x-1 glass-pill px-4 py-1.5 rounded-full border shadow-sm">
+            {navLinks.map((link) => {
+              const isActive = location.pathname === link.path;
+              return (
+                <Link
+                  key={link.path}
+                  to={link.path}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                    isActive 
+                      ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30' 
+                      : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-4">
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-3">
+            {/* Theme Toggle */}
             <button
               onClick={() => setDarkMode(!darkMode)}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all duration-200"
-              title={darkMode ? 'Light mode' : 'Dark mode'}
+              className="p-2.5 rounded-2xl text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-all border border-slate-200/50 dark:border-slate-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              title={darkMode ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              aria-label="Toggle theme"
             >
               {darkMode ? (
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
+                <SunIcon className="w-5 h-5 text-amber-400" />
               ) : (
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 0 0 8.354-5.646z" />
-                </svg>
+                <MoonIcon className="w-5 h-5 text-indigo-600" />
               )}
             </button>
-            <Link 
-              to="/dashboard" 
-              className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-8 py-3 rounded-2xl font-bold text-lg shadow-xl hover:shadow-2xl hover:from-indigo-700 hover:to-purple-700 transition-all duration-300 hover:-translate-y-1 hidden lg:block"
-            >
-            Dashboard → Made by Namandip Raj with ❤️
 
+            {/* Quick Launch CTA */}
+            <Link 
+              to="/upload" 
+              className="hidden lg:inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-2.5 rounded-2xl font-semibold text-sm shadow-md shadow-indigo-500/25 hover:shadow-lg hover:shadow-indigo-500/35 transition-all hover:-translate-y-0.5"
+            >
+              <span>Scan Resume</span>
+              <ArrowRightIcon className="w-4 h-4" />
             </Link>
+
+            {/* Mobile Menu Button */}
+            <button 
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2.5 rounded-2xl text-slate-700 dark:text-slate-200 md:hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile menu dropdown */}
+        {mobileMenuOpen && (
+          <div className="md:hidden py-4 space-y-1.5 border-t border-slate-200/60 dark:border-slate-800/60 animate-fadeIn">
+            {navLinks.map((link) => {
+              const isActive = location.pathname === link.path;
+              return (
+                <Link 
+                  key={link.path}
+                  to={link.path} 
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`block px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
+                    isActive 
+                      ? 'bg-indigo-600 text-white' 
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
+            <div className="pt-2">
+              <Link 
+                to="/upload" 
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-3 rounded-xl font-semibold text-sm shadow-md"
+              >
+                <span>Upload Resume</span>
+                <ArrowRightIcon className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        )}
       </nav>
     </header>
   );

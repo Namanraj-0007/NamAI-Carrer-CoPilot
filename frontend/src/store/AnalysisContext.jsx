@@ -18,10 +18,11 @@ function reducer(state, action) {
         ...state, 
         loading: false, 
         analysis: action.payload,
+        jobMatches: action.payload?.jobMatches || state.jobMatches,
         error: null 
       };
     case 'JOB_MATCHES_SUCCESS':
-      return { ...state, jobMatches: action.payload, loading: false };
+      return { ...state, jobMatches: action.payload || [], loading: false };
     case 'ERROR':
       return { ...state, loading: false, error: action.payload };
     case 'RESET':

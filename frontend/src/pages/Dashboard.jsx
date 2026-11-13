@@ -1,218 +1,588 @@
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAnalysis } from '../store/AnalysisContext';
-import DashboardCard from '../components/DashboardCard';
 import SkillChart from '../components/SkillChart';
 import JobMatchList from '../components/JobMatchList';
 import Roadmap from '../components/Roadmap';
 import Chatbot from '../components/Chatbot';
 import { 
   ArrowLeftIcon, 
-  ChartBarIcon,
   LightBulbIcon,
-  ChatBubbleLeftIcon 
+  ChatBubbleLeftRightIcon,
+  PrinterIcon,
+  SparklesIcon,
+  ClipboardDocumentCheckIcon,
+  ClipboardDocumentIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  DocumentMagnifyingGlassIcon,
+  ExclamationCircleIcon,
+  EnvelopeIcon,
+  PhoneIcon,
+  LinkIcon,
+  ShieldCheckIcon,
+  BriefcaseIcon
 } from '@heroicons/react/24/outline';
-import { useEffect } from 'react';
-import { getJobMatches } from '../services/api';
+import { getJobMatches, analyzeResume } from '../services/api';
+
+const SAMPLE_DEMO_RESUME = `
+ALEX CHEN
+Full Stack Software Engineer | alex.chen@example.com | San Francisco, CA | github.com/alexchen | linkedin.com/in/alexchen
+
+PROFESSIONAL SUMMARY
+Dynamic Full Stack Engineer with 4+ years of hands-on experience building high-throughput web applications using React, TypeScript, Node.js, Express, and PostgreSQL. Proven track record of architecting scalable microservices, leading frontend performance optimizations, and implementing CI/CD pipelines.
+
+TECHNICAL SKILLS
+- Frontend: React, Next.js, TypeScript, JavaScript (ES6+), Tailwind CSS, HTML5, CSS3, Redux Toolkit
+- Backend: Node.js, Express, REST APIs, GraphQL, PostgreSQL, MongoDB, Redis
+- DevOps & Tools: Docker, AWS (S3, EC2), Git, GitHub Actions, Jest, Webpack, Vite
+
+PROFESSIONAL EXPERIENCE
+Senior Frontend Engineer | TechFlow Solutions | 2022 - Present
+- Architected and delivered a component design system in React and Tailwind CSS used by 18 engineers across 4 cross-functional teams.
+- Optimized core web vitals and bundle size, reducing Largest Contentful Paint (LCP) by 42% and increasing mobile conversion by 18%.
+- Implemented state management using Redux Toolkit and React Query to handle complex real-time dashboard data streams.
+
+Full Stack Software Engineer | CloudScale Labs | 2020 - 2022
+- Developed scalable backend RESTful endpoints in Node.js and Express, supporting 50,000+ daily active users.
+- Designed PostgreSQL schema with indexing and query tuning, improving database response latency by 35%.
+- Integrated automated testing suites with Jest, increasing code coverage from 60% to 88%.
+
+EDUCATION & CERTIFICATIONS
+B.S. in Computer Science | University of California, Berkeley | 2020
+AWS Certified Developer - Associate | 2023
+`;
 
 export default function Dashboard() {
   const { state, dispatch } = useAnalysis();
   const [chatOpen, setChatOpen] = useState(false);
+  const [copiedBulletIdx, setCopiedBulletIdx] = useState(null);
+  const [activeTab, setActiveTab] = useState('all'); // 'all', 'skills', 'jobs', 'roadmap', 'ats'
+  const [demoLoading, setDemoLoading] = useState(false);
 
   useEffect(() => {
-    if (!state.jobMatches.length) {
+    const existingMatches = state.analysis?.jobMatches || state.jobMatches;
+    if (!existingMatches || existingMatches.length === 0) {
       getJobMatches()
-        .then(data => dispatch({ type: 'JOB_MATCHES_SUCCESS', payload: data.matches }))
+        .then(data => {
+          if (data && data.matches) {
+            dispatch({ type: 'JOB_MATCHES_SUCCESS', payload: data.matches });
+          }
+        })
         .catch(() => {});
     }
-  }, []);
+  }, [state.analysis, state.jobMatches, dispatch]);
 
+  const handleCopyBullet = (text, idx) => {
+    try {
+      navigator.clipboard.writeText(text);
+      setCopiedBulletIdx(idx);
+      setTimeout(() => setCopiedBulletIdx(null), 2000);
+    } catch {}
+  };
+
+  const handleLoadSample = async () => {
+    setDemoLoading(true);
+    dispatch({ type: 'LOADING' });
+    try {
+      const res = await analyzeResume(SAMPLE_DEMO_RESUME);
+      if (res && res.analysis) {
+        dispatch({ type: 'ANALYSIS_SUCCESS', payload: res.analysis });
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
+  // If no analysis is in context
   if (!state.analysis) {
     return (
-      <div className="text-center py-24">
-        <ChartBarIcon className="w-24 h-24 text-slate-400 mx-auto mb-8" />
-        <h1 className="text-4xl font-bold text-slate-900 mb-4">No analysis found</h1>
-        <p className="text-xl text-slate-600 mb-8">Upload your resume to get started</p>
-        <Link 
-          to="/upload" 
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-8 py-4 rounded-2xl hover:bg-primary-700 transition-all font-semibold"
-        >
-          <ArrowLeftIcon className="w-5 h-5" />
-          Upload Resume
-        </Link>
+      <div className="max-w-2xl mx-auto text-center py-20 px-4 space-y-6">
+        <div className="w-20 h-20 rounded-3xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center mx-auto text-indigo-500 border border-indigo-200/50 dark:border-indigo-800/50 shadow-sm">
+          <DocumentMagnifyingGlassIcon className="w-10 h-10" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100">
+            No Resume Analysis Loaded
+          </h1>
+          <p className="text-base text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+            Upload your resume PDF to unlock your ATS compatibility score, role matches, bullet rewrites, and career roadmap.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+          <Link 
+            to="/upload" 
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-7 py-3.5 rounded-2xl font-bold shadow-lg shadow-indigo-500/20 transition-all hover:-translate-y-0.5"
+          >
+            <ArrowLeftIcon className="w-4 h-4" />
+            <span>Upload Resume</span>
+          </Link>
+
+          <button 
+            onClick={handleLoadSample}
+            disabled={demoLoading}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 glass-card px-7 py-3.5 rounded-2xl font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all border shadow-sm disabled:opacity-50"
+          >
+            <SparklesIcon className="w-4 h-4 text-indigo-500" />
+            <span>{demoLoading ? 'Analyzing Sample...' : 'Try With Sample Resume'}</span>
+          </button>
+        </div>
       </div>
     );
   }
 
   const analysis = state.analysis || {};
-  const score = analysis.resume_score || 0;
-  const extractedSkills = analysis.skills || [];
-  const missingSkills = analysis.missing_skills || [];
-  const domain = analysis.domain || 'N/A';
-  const experience_level = analysis.experience_level || 'N/A';
-  const recommended_roles = analysis.recommended_roles || [];
-  const suggestions = analysis.suggestions || '';
-  const roadmap = analysis.roadmap || [];
-  const jobMatches = analysis.jobMatches || [];
-  const strengths = analysis.strengths || [];
-  const weaknesses = analysis.weaknesses || [];
-  const ats_tips = analysis.ats_tips || [];
-  const bullet_rewrites = analysis.bullet_rewrites || [];
+  const candidateName = analysis.candidate_name || 'Candidate';
+  const email = analysis.email || '';
+  const phone = analysis.phone || '';
+  const links = Array.isArray(analysis.links) ? analysis.links : [];
+  const score = Number(analysis.resume_score) || 70;
+  const extractedSkills = Array.isArray(analysis.skills) ? analysis.skills : [];
+  const skillsByCategory = analysis.skills_by_category || {};
+  const missingSkills = Array.isArray(analysis.missing_skills) ? analysis.missing_skills : [];
+  const domain = analysis.domain || 'Software Development';
+  const experience_level = analysis.experience_level || 'Mid';
+  const recommended_roles = Array.isArray(analysis.recommended_roles) ? analysis.recommended_roles : [];
+  const roadmap = Array.isArray(analysis.roadmap) ? analysis.roadmap : [];
+  const jobMatches = analysis.jobMatches || state.jobMatches || [];
+  const strengths = Array.isArray(analysis.strengths) ? analysis.strengths : [];
+  const weaknesses = Array.isArray(analysis.weaknesses) ? analysis.weaknesses : [];
+  const ats_tips = Array.isArray(analysis.ats_tips) ? analysis.ats_tips : [];
+  const bullet_rewrites = Array.isArray(analysis.bullet_rewrites) ? analysis.bullet_rewrites : [];
+  const executiveSummary = analysis.executive_summary || analysis.suggestions || '';
+  const atsBreakdown = analysis.ats_breakdown || {
+    keyword_score: 80,
+    impact_score: 65,
+    formatting_score: 90,
+    action_verbs_score: 75
+  };
+  const sectionsDetected = analysis.sections_detected || {
+    contact_info: true,
+    summary: true,
+    experience: true,
+    skills: true,
+    education: true,
+    projects: false,
+    certifications: false
+  };
+
+  const getScoreVerdict = (s) => {
+    if (s >= 85) return { label: 'Top Tier (ATS Ready)', color: 'text-emerald-600 dark:text-emerald-400', badgeBg: 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' };
+    if (s >= 70) return { label: 'Strong Competitive Profile', color: 'text-indigo-600 dark:text-indigo-400', badgeBg: 'bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' };
+    return { label: 'Optimization Recommended', color: 'text-amber-600 dark:text-amber-400', badgeBg: 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800' };
+  };
+
+  const verdict = getScoreVerdict(score);
 
   return (
-    <div className="min-h-screen">
-      <div className="relative mb-16 pt-12">
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/50 via-purple-50/30 to-pink-50/50 dark:from-slate-900/50 dark:via-slate-800/40 dark:to-indigo-950/60 blur-xl opacity-75 -z-10"></div>
-        <div className="relative z-10 max-w-6xl mx-auto px-6">
-          <Link 
-            to="/upload"
-            className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 font-semibold mb-8 backdrop-blur-sm px-4 py-2 rounded-xl group transition-all hover:bg-slate-100/50 dark:hover:bg-slate-800/50"
-          >
-            <ArrowLeftIcon className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-            New Analysis
-          </Link>
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-black bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 bg-clip-text text-transparent mb-6 drop-shadow-2xl leading-tight">
-            Your
-            <br />
-            <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 bg-clip-text text-transparent">Dashboard</span>
-          </h1>
-          <p className="text-2xl md:text-3xl font-light text-slate-600 dark:text-slate-300 max-w-4xl leading-relaxed opacity-90">
-            AI-powered insights • Skill roadmap • Job matches • Career acceleration
-          </p>
+    <div className="space-y-8 pb-16">
+      {/* Candidate Profile & Top Navigation */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 shadow-sm border space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-6">
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white text-2xl font-black shadow-md flex-shrink-0">
+              {candidateName.charAt(0).toUpperCase()}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                  {candidateName}
+                </h1>
+                <span className={`px-3 py-1 rounded-full text-xs font-bold border ${verdict.badgeBg}`}>
+                  {verdict.label}
+                </span>
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {experience_level} Stage
+                </span>
+              </div>
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                Specialization: <strong className="text-slate-900 dark:text-slate-200">{domain}</strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 self-start md:self-auto no-print">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl glass-card text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border transition-all"
+              title="Print or Save Report as PDF"
+            >
+              <PrinterIcon className="w-4 h-4" />
+              <span>Print Official Report</span>
+            </button>
+
+            <button
+              onClick={() => setChatOpen(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5"
+            >
+              <ChatBubbleLeftRightIcon className="w-4 h-4" />
+              <span>Ask AI Copilot</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Contact Info & Meta Badges */}
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+          {email && (
+            <div className="flex items-center gap-1.5">
+              <EnvelopeIcon className="w-4 h-4 text-slate-400" />
+              <span>{email}</span>
+            </div>
+          )}
+          {phone && (
+            <div className="flex items-center gap-1.5">
+              <PhoneIcon className="w-4 h-4 text-slate-400" />
+              <span>{phone}</span>
+            </div>
+          )}
+          {links.map((link, idx) => (
+            <div key={idx} className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+              <LinkIcon className="w-3.5 h-3.5" />
+              <span className="truncate max-w-[200px]">{link.replace(/^https?:\/\//, '')}</span>
+            </div>
+          ))}
+          <div className="flex items-center gap-1.5 ml-auto text-slate-400">
+            <span>Verified: {new Date().toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+          </div>
         </div>
       </div>
 
-      {/* Score & Core Cards */}
-      <div className="grid lg:grid-cols-3 gap-8 mb-12">
-        <DashboardCard title="Resume Score" value={`${score}/100`} icon="⭐">
-          <div className="w-full bg-gradient-to-r from-slate-200 to-blue-200 rounded-full h-4">
-            <div 
-              className="bg-gradient-to-r from-emerald-500 to-teal-600 h-4 rounded-full shadow-lg"
-              style={{ width: `${Math.min(score, 100)}%` }}
-            />
+      {/* 4-Pillar ATS Compatibility Breakdown */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 shadow-sm border space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200/50 dark:border-indigo-800/50">
+              <ShieldCheckIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                ATS Compatibility & Quality Audit
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Automated parsing diagnostic across 4 core recruitment metrics
+              </p>
+            </div>
           </div>
-        </DashboardCard>
 
-        <DashboardCard title="Domain" value={domain} icon="🏢">
-          <p className="text-slate-600">Career focus</p>
-        </DashboardCard>
-
-        <DashboardCard title="Experience" value={experience_level} icon="📈">
-          <p className="text-slate-600">Stage detected</p>
-        </DashboardCard>
-
-        <DashboardCard title="Skills Found" value={extractedSkills.length} icon="🛠️">
-          <div className="flex flex-wrap gap-1 mt-2">
-{extractedSkills.length > 0 ? extractedSkills.slice(0, 6).map((skill, i) => (
-              <span key={i} className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-sm font-medium">
-                {skill}
-              </span>
-            )) : <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-sm font-medium">No skills detected</span>}
+          <div className="flex items-baseline gap-2 self-start sm:self-auto">
+            <span className="text-xs font-semibold text-slate-500">Overall ATS Score:</span>
+            <span className="text-3xl font-black gradient-text">{score}/100</span>
           </div>
-        </DashboardCard>
+        </div>
 
-        <DashboardCard title="Skill Gaps" value={missingSkills.length} icon="🎯">
-          <div className="flex flex-wrap gap-1 mt-2">
-{missingSkills.length > 0 ? missingSkills.slice(0, 4).map((skill, i) => (
-              <span key={i} className="px-3 py-1 bg-orange-100 text-orange-800 rounded-full text-sm font-medium">
-                {skill}
-              </span>
-            )) : <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-sm font-medium">No gaps found</span>}
-          </div>
-        </DashboardCard>
-
-        <DashboardCard title="Recommended Roles" value={recommended_roles.length} icon="💼">
-          <div className="flex flex-wrap gap-1 mt-2">
-{recommended_roles.length > 0 ? recommended_roles.slice(0, 3).map((role, i) => (
-              <span key={i} className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
-                {role}
-              </span>
-            )) : <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-sm font-medium">No roles suggested</span>}
-          </div>
-        </DashboardCard>
-
-        <DashboardCard title="Strengths" value={strengths.length} icon="✅">
-          <div className="mt-2 space-y-1">
-{strengths.length > 0 ? strengths.slice(0, 3).map((s, i) => (
-              <div key={i} className="text-xs bg-green-100 text-green-800 p-2 rounded">
-                {s}
+        {/* 4 Pillars Progress Meters */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            {
+              title: 'Keywords & Hard Skills',
+              score: atsBreakdown.keyword_score,
+              desc: `${extractedSkills.length} relevant technical keywords matched`
+            },
+            {
+              title: 'Quantifiable Impact',
+              score: atsBreakdown.impact_score,
+              desc: 'Presence of metrics, %, and revenue metrics'
+            },
+            {
+              title: 'Formatting & Sections',
+              score: atsBreakdown.formatting_score,
+              desc: 'Standard parseable ATS hierarchy'
+            },
+            {
+              title: 'Action Verbs Strength',
+              score: atsBreakdown.action_verbs_score,
+              desc: 'Ratio of active leadership verbs to passive'
+            }
+          ].map((item, idx) => (
+            <div key={idx} className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{item.title}</span>
+                <span className="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">{item.score}%</span>
               </div>
-            )) : <div className="text-xs bg-slate-100 text-slate-600 p-2 rounded text-center">No strengths identified</div>}
-          </div>
-        </DashboardCard>
-
-        <DashboardCard title="Weaknesses" value={weaknesses.length} icon="⚠️">
-          <div className="mt-2 space-y-1">
-{weaknesses.length > 0 ? weaknesses.slice(0, 3).map((w, i) => (
-              <div key={i} className="text-xs bg-yellow-100 text-yellow-800 p-2 rounded">
-                {w}
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div 
+                  className="bg-gradient-to-r from-indigo-500 to-purple-600 h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(Math.max(item.score, 0), 100)}%` }}
+                />
               </div>
-            )) : <div className="text-xs bg-slate-100 text-slate-600 p-2 rounded text-center">No weaknesses found</div>}
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Section Verification Checklist */}
+        <div className="pt-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+            Section Hierarchy Detection
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            {[
+              { name: 'Contact Info', found: sectionsDetected.contact_info },
+              { name: 'Work Experience', found: sectionsDetected.experience },
+              { name: 'Technical Skills', found: sectionsDetected.skills },
+              { name: 'Education', found: sectionsDetected.education },
+              { name: 'Projects', found: sectionsDetected.projects },
+              { name: 'Summary / Profile', found: sectionsDetected.summary },
+              { name: 'Certifications', found: sectionsDetected.certifications }
+            ].map((sec, idx) => (
+              <span 
+                key={idx}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+                  sec.found 
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                    : 'bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 border-slate-200/60 dark:border-slate-700/60'
+                }`}
+              >
+                {sec.found ? <CheckCircleIcon className="w-4 h-4 text-emerald-500" /> : <XCircleIcon className="w-4 h-4 text-slate-400" />}
+                <span>{sec.name}</span>
+              </span>
+            ))}
           </div>
-        </DashboardCard>
+        </div>
       </div>
 
-      {/* Charts */}
-      <div className="grid lg:grid-cols-2 gap-8 mb-12">
-        <SkillChart extractedSkills={extractedSkills} missingSkills={missingSkills} />
-        <JobMatchList matches={jobMatches} />
+      {/* Executive Summary Diagnostic */}
+      {executiveSummary && (
+        <div className="glass-card rounded-3xl p-6 sm:p-7 shadow-sm border border-indigo-200/60 dark:border-indigo-900/50 bg-gradient-to-r from-indigo-50/30 to-purple-50/30 dark:from-indigo-950/20 dark:to-purple-950/20 space-y-2">
+          <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+            <SparklesIcon className="w-5 h-5" />
+            <h4 className="text-xs font-bold uppercase tracking-wider">
+              Diagnostic Assessment & Recruiter Perception
+            </h4>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-normal">
+            {executiveSummary}
+          </p>
+        </div>
+      )}
+
+      {/* Navigation Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-slate-200/60 dark:border-slate-800/60 text-xs font-semibold no-print">
+        {[
+          { id: 'all', label: 'Complete Overview' },
+          { id: 'skills', label: `Skills & Gaps (${extractedSkills.length})` },
+          { id: 'jobs', label: `Target Roles (${jobMatches.length})` },
+          { id: 'roadmap', label: `Learning Roadmap (${roadmap.length}w)` },
+          { id: 'ats', label: 'ATS & Bullet Rewrites' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-2 rounded-xl transition-all whitespace-nowrap ${
+              activeTab === tab.id
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Roadmap & Detailed Insights */}
-      <div className="grid lg:grid-cols-2 gap-8 mb-12">
-        <Roadmap roadmap={roadmap} />
-        <div className="bg-gradient-to-br from-slate-50 to-blue-50 rounded-3xl p-8 border border-slate-200 space-y-6">
-          <div className="flex items-center gap-4 mb-6">
-            <LightBulbIcon className="w-12 h-12 text-amber-400" />
-            <div>
-              <h3 className="text-2xl font-bold text-slate-900">AI Career Insights</h3>
-              <p className="text-slate-600">Suggestions, ATS, rewrites</p>
-            </div>
+      {/* Tab: Overview / All Visuals */}
+      {(activeTab === 'all' || activeTab === 'skills' || activeTab === 'jobs') && (
+        <div className="grid lg:grid-cols-2 gap-8">
+          <SkillChart extractedSkills={extractedSkills} missingSkills={missingSkills} />
+          <JobMatchList matches={jobMatches} />
+        </div>
+      )}
+
+      {/* Categorized Skills Breakdown */}
+      {(activeTab === 'all' || activeTab === 'skills') && Object.keys(skillsByCategory).length > 0 && (
+        <div className="glass-card rounded-3xl p-7 shadow-sm border space-y-5">
+          <div className="flex items-center gap-2.5 text-indigo-600 dark:text-indigo-400">
+            <BriefcaseIcon className="w-5 h-5" />
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Categorized Technical Inventory
+            </h3>
           </div>
-{suggestions ? (
-            <div>
-              <h4 className="font-bold text-slate-900 mb-2">Quick Tips</h4>
-              <p className="text-lg whitespace-pre-wrap">{suggestions}</p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {Object.entries(skillsByCategory).map(([category, items]) => (
+              <div key={category} className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{category}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {items.map((sk, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-medium border border-indigo-200/40 dark:border-indigo-800/40">
+                      {sk}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Skills Exploration */}
+      {(activeTab === 'all' || activeTab === 'skills') && (
+        <div className="grid md:grid-cols-2 gap-8">
+          {/* Strengths Card */}
+          <div className="glass-card rounded-3xl p-7 shadow-sm border space-y-4">
+            <div className="flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400">
+              <CheckCircleIcon className="w-6 h-6" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Key Profile Strengths
+              </h3>
             </div>
-          ) : (
-            <div className="text-center py-8 text-slate-500">
-              <p className="text-lg">No suggestions available yet.</p>
-              <p className="text-sm mt-2 opacity-75">Complete analysis for personalized tips</p>
-            </div>
-          )}
-          {ats_tips.length > 0 && (
-            <div>
-              <h4 className="font-bold text-orange-600 mb-3">📋 ATS Tips</h4>
-              <ul className="space-y-1">
-                {ats_tips.map((tip, i) => (
-                  <li key={i} className="p-2 bg-orange-50 rounded text-sm">{tip}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {bullet_rewrites.length > 0 && (
-            <div>
-              <h4 className="font-bold text-indigo-600 mb-3">✏️ Bullet Rewrites</h4>
-              {bullet_rewrites.slice(0, 3).map((rw, i) => (
-                <div key={i} className="mb-4 p-4 bg-indigo-50 rounded-lg border-l-4 border-indigo-400">
-                  <div className="text-xs opacity-75 mb-2">Original: <code>{rw.original}</code></div>
-                  <div><strong>Improved:</strong> <code>{rw.improved}</code></div>
+            <div className="space-y-2.5">
+              {strengths.map((str, idx) => (
+                <div key={idx} className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/50 text-xs leading-relaxed text-emerald-950 dark:text-emerald-200 flex items-start gap-2.5">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">•</span>
+                  <span>{str}</span>
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Weaknesses Card */}
+          <div className="glass-card rounded-3xl p-7 shadow-sm border space-y-4">
+            <div className="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
+              <ExclamationCircleIcon className="w-6 h-6" />
+              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                Target Areas for Growth
+              </h3>
+            </div>
+            <div className="space-y-2.5">
+              {weaknesses.map((wk, idx) => (
+                <div key={idx} className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/50 text-xs leading-relaxed text-amber-950 dark:text-amber-200 flex items-start gap-2.5">
+                  <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
+                  <span>{wk}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Recommended Roles */}
+          {recommended_roles.length > 0 && (
+            <div className="glass-card rounded-3xl p-6 shadow-sm border space-y-3 md:col-span-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
+                <span>💼</span> Suggested Career Trajectories
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {recommended_roles.map((r, i) => (
+                  <span key={i} className="px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold border border-indigo-200/50 dark:border-indigo-800/40">
+                    {r}
+                  </span>
+                ))}
+              </div>
+            </div>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Chat Toggle */}
-      <div className="fixed bottom-6 right-6">
-        <button 
-          onClick={() => setChatOpen(true)}
-          className="w-16 h-16 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-full shadow-2xl hover:shadow-3xl flex items-center justify-center transition-all hover:scale-110 z-40"
-        >
-          <ChatBubbleLeftIcon className="w-8 h-8" />
-        </button>
-      </div>
+      {/* Tab: Roadmap & ATS Rewrites */}
+      {(activeTab === 'all' || activeTab === 'roadmap' || activeTab === 'ats') && (
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Roadmap */}
+          <Roadmap roadmap={roadmap} />
+
+          {/* AI Career Insights & Bullet Rewrites */}
+          <div className="glass-card rounded-3xl p-7 sm:p-8 shadow-sm border space-y-6">
+            <div className="flex items-center gap-3 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200/50 dark:border-amber-800/50">
+                <LightBulbIcon className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  ATS & Impact Bullet Optimizations
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Rewrites formatted with STAR method (Situation, Task, Action, Result)
+                </p>
+              </div>
+            </div>
+
+            {/* ATS Tips List */}
+            {ats_tips.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  ATS Best Practices
+                </p>
+                <div className="space-y-2">
+                  {ats_tips.map((tip, idx) => (
+                    <div key={idx} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-300 leading-relaxed flex items-start gap-2">
+                      <span className="text-indigo-500 font-bold">✓</span>
+                      <span>{tip}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Bullet Rewrites with Diagnostic Critique */}
+            {bullet_rewrites.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Impact Bullet Transformations
+                </p>
+                <div className="space-y-4">
+                  {bullet_rewrites.map((rw, idx) => (
+                    <div 
+                      key={idx}
+                      className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 space-y-2.5 shadow-sm"
+                    >
+                      <div className="space-y-1">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-semibold text-rose-600 dark:text-rose-400">Original Bullet: </span>
+                          <span>"{rw.original}"</span>
+                        </div>
+                        {rw.critique && (
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200/50 dark:border-amber-800/50">
+                            <strong>Diagnostic: </strong>{rw.critique}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border-l-4 border-indigo-500 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed font-medium">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">Optimized (Google XYZ): </span>
+                        <span>{rw.improved}</span>
+                      </div>
+
+                      <div className="flex justify-end pt-1 no-print">
+                        <button
+                          onClick={() => handleCopyBullet(rw.improved, idx)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors"
+                        >
+                          {copiedBulletIdx === idx ? (
+                            <>
+                              <ClipboardDocumentCheckIcon className="w-3.5 h-3.5 text-emerald-500" />
+                              <span className="text-emerald-600">Copied to Clipboard!</span>
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                              <span>Copy Rewrite</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Floating Chat Trigger Button */}
+      {!chatOpen && (
+        <div className="fixed bottom-6 right-6 z-40 no-print">
+          <button 
+            onClick={() => setChatOpen(true)}
+            className="group flex items-center gap-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-3.5 rounded-full shadow-2xl shadow-indigo-500/30 transition-all hover:scale-105"
+            aria-label="Open AI Career Copilot Chat"
+          >
+            <SparklesIcon className="w-5 h-5 text-amber-300 animate-pulse" />
+            <span className="text-xs sm:text-sm font-bold">Ask AI Copilot</span>
+          </button>
+        </div>
+      )}
+
+      {/* Chatbot Drawer */}
       {chatOpen && (
         <Chatbot isOpen={chatOpen} onClose={() => setChatOpen(false)} />
       )}

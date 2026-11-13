@@ -1,17 +1,29 @@
-export default function DashboardCard({ title, value, icon, children }) {
+export default function DashboardCard({ title, value, icon, badge, children }) {
   return (
-    <div className="group relative backdrop-blur-xl bg-gradient-to-br from-white/80 to-slate-50/80 dark:from-slate-800/80 dark:to-slate-900/80 rounded-[2.5rem] p-10 shadow-2xl hover:shadow-[0_35px_60px_-15px_rgba(99,102,241,0.3)] transition-all duration-700 border border-white/20 dark:border-slate-700/50 hover:border-indigo-400/50 hover:-translate-y-2 hover:scale-[1.02]">
-      <div className="absolute inset-0 bg-gradient-to-r from-indigo-400/5 to-purple-400/5 rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-700 blur-xl"></div>
-      <div className="relative flex items-center justify-between mb-8">
-        <div className="p-5 bg-gradient-to-br from-indigo-100/50 to-purple-100/50 dark:from-slate-700/50 dark:to-indigo-900/30 rounded-3xl group-hover:from-indigo-200/70 group-hover:to-purple-200/70 dark:group-hover:from-slate-600/60 dark:group-hover:to-indigo-800/40 backdrop-blur-sm shadow-lg border border-indigo-200/30 dark:border-slate-600/50 transition-all duration-500 hover:rotate-3 hover:scale-110">
-          <span className="text-3xl drop-shadow-lg">{icon}</span>
+    <div className="group relative glass-card rounded-3xl p-6 sm:p-7 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300 border hover:border-indigo-400/50 hover:-translate-y-1 flex flex-col justify-between">
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center text-2xl shadow-sm group-hover:scale-105 transition-transform">
+            {icon}
+          </div>
+          {badge && (
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/50">
+              {badge}
+            </span>
+          )}
         </div>
-        <div className="text-4xl md:text-5xl font-black bg-gradient-to-r from-slate-900 via-indigo-900 to-purple-900 bg-clip-text text-transparent drop-shadow-xl">
-          {value}
+
+        <div className="space-y-1 mb-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {title}
+          </p>
+          <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+            {value}
+          </div>
         </div>
       </div>
-      <h3 className="text-2xl font-bold bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 bg-clip-text text-transparent mb-4 drop-shadow-md leading-tight">{title}</h3>
-      <div className="text-slate-700 dark:text-slate-300 opacity-95">
+
+      <div className="pt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
         {children}
       </div>
     </div>
