@@ -1,95 +1,18 @@
 import { Link } from 'react-router-dom';
-import { 
-  SparklesIcon,
-  HeartIcon
-} from '@heroicons/react/24/solid';
+
+const tools = [
+  ['Resume analyzer', '/upload'],
+  ['Job description match', '/dashboard?tab=matcher'],
+  ['Interview studio', '/dashboard?tab=interview'],
+  ['Skills and roadmap', '/dashboard?tab=development'],
+];
 
 export function Footer() {
-  return (
-    <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/50 dark:bg-slate-950/50 backdrop-blur-md mt-24">
-      <div className="container mx-auto px-6 py-12">
-        <div className="grid md:grid-cols-4 gap-8 mb-12">
-          <div className="md:col-span-2 space-y-4">
-            <Link to="/" className="inline-flex items-center gap-2 text-2xl font-black gradient-text">
-              <SparklesIcon className="w-7 h-7 text-indigo-500" />
-              <span>NamAI Career Copilot</span>
-            </Link>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-sm leading-relaxed">
-              AI-driven resume optimization, skill gap analysis, job matching, and real-time career guidance for modern technology professionals.
-            </p>
-            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>AI Engine Active</span>
-              <span className="text-slate-300 dark:text-slate-700">•</span>
-              <span>Llama 3.3 Versatile & Groq Speed</span>
-            </div>
-          </div>
-
-          <div>
-            <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-4 uppercase tracking-wider">Features</h4>
-            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-400">
-              <li>
-                <Link to="/upload" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                  Resume Score & ATS Audit
-                </Link>
-              </li>
-              <li>
-                <Link to="/dashboard" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                  Skill Gap Detection
-                </Link>
-              </li>
-              <li>
-                <Link to="/dashboard" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                  Job Role Matcher
-                </Link>
-              </li>
-              <li>
-                <Link to="/dashboard" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                  Actionable 4-Week Roadmap
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-4 uppercase tracking-wider">Resources</h4>
-            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-400">
-              <li>
-                <a 
-                  href="https://console.groq.com" 
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                >
-                  Groq Cloud API
-                </a>
-              </li>
-              <li>
-                <a 
-                  href="https://github.com" 
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                >
-                  GitHub Repository
-                </a>
-              </li>
-              <li>
-                <Link to="/upload" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                  Sample Analysis Demo
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-200/60 dark:border-slate-800/60 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <p>© {new Date().getFullYear()} NamAI Career Copilot. All rights reserved.</p>
-          <p className="flex items-center gap-1.5">
-            Designed & Built with <HeartIcon className="w-4 h-4 text-rose-500 inline" /> by <strong className="text-slate-700 dark:text-slate-200 font-semibold">Namandip Raj</strong>
-          </p>
-        </div>
-      </div>
-    </footer>
-  );
+  return <footer className="mt-16 border-t border-brand-border bg-[#0A0B0B] text-brand-muted">
+    <div className="section-wrap grid gap-10 py-10 sm:grid-cols-[1fr_auto] sm:items-start">
+      <div className="max-w-md"><Link to="/" className="inline-flex items-center gap-3 text-brand-text"><span className="grid h-8 w-8 place-items-center border border-[#75F0C1] font-display text-sm font-semibold text-brand-purple">N</span><span className="font-display text-base font-semibold">NamAI</span></Link><p className="mt-4 text-xs leading-relaxed">A personal workspace for resume review, role comparisons, interview practice, and career planning.</p></div>
+      <nav aria-label="Career tools" className="grid grid-cols-2 gap-x-8 gap-y-3 text-xs">{tools.map(([label, path]) => <Link key={label} to={path} className="hover:text-brand-purple">{label}</Link>)}</nav>
+    </div>
+    <div className="section-wrap flex flex-col gap-2 border-t border-brand-border py-4 text-[10px] text-brand-subtle sm:flex-row sm:items-center sm:justify-between"><span>© {new Date().getFullYear()} NamAI</span><span>Analysis and recommendations should be reviewed before use.</span></div>
+  </footer>;
 }

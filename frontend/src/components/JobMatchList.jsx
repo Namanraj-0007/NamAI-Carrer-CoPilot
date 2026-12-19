@@ -51,36 +51,36 @@ export default function JobMatchList({ matches = [] }) {
   const yDataKey = safeMatches[0]?.name ? 'name' : 'role';
 
   const getScoreBadgeColor = (score) => {
-    if (score >= 75) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50';
-    if (score >= 50) return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/50';
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800/50';
+    if (score >= 75) return 'bg-[#75F0C1]/10 text-[#75F0C1] border-[#75F0C1]/25';
+    if (score >= 50) return 'bg-[#B8A1FF]/10 text-[#B8A1FF] border-[#B8A1FF]/25';
+    return 'bg-[#FF9D71]/10 text-[#FF9D71] border-[#FF9D71]/25';
   };
 
   return (
     <div className="glass-card rounded-3xl p-7 sm:p-8 shadow-sm border space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 dark:border-slate-800/60 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-brand-border pb-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200/50 dark:border-indigo-800/50">
+          <div className="w-10 h-10 rounded-2xl bg-[#B8A1FF]/10 text-[#B8A1FF] flex items-center justify-center border border-[#B8A1FF]/20">
             <BriefcaseIcon className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-xl font-bold text-brand-text">
               Target Job Role Matches
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-brand-muted">
               Confidence scores based on your technical skills & industry requirements
             </p>
           </div>
         </div>
 
         {safeMatches.length > 0 && (
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl self-start sm:self-auto border border-slate-200/50 dark:border-slate-700/50">
+          <div className="flex items-center gap-1 bg-[#111310] p-1 rounded-2xl self-start sm:self-auto border border-brand-border">
             <button
               onClick={() => setViewMode('chart')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 viewMode === 'chart' 
-                  ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' 
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#1C2119] text-[#C6F36B] shadow-sm' 
+                  : 'text-brand-muted hover:text-brand-text'
               }`}
             >
               <ChartBarIcon className="w-4 h-4" />
@@ -90,8 +90,8 @@ export default function JobMatchList({ matches = [] }) {
               onClick={() => setViewMode('cards')}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 viewMode === 'cards' 
-                  ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' 
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[#1C2119] text-[#C6F36B] shadow-sm' 
+                  : 'text-brand-muted hover:text-brand-text'
               }`}
             >
               <Squares2X2Icon className="w-4 h-4" />
@@ -102,10 +102,10 @@ export default function JobMatchList({ matches = [] }) {
       </div>
 
       {safeMatches.length === 0 ? (
-        <div className="text-center py-12 text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
-          <BriefcaseIcon className="w-12 h-12 mx-auto mb-3 text-slate-300 dark:text-slate-700" />
-          <p className="text-base font-semibold text-slate-700 dark:text-slate-300">No job matches found yet</p>
-          <p className="text-xs mt-1 text-slate-500 max-w-sm mx-auto">
+        <div className="text-center py-12 text-brand-muted border border-dashed border-brand-border rounded-2xl">
+          <BriefcaseIcon className="w-12 h-12 mx-auto mb-3 text-brand-subtle" />
+          <p className="text-base font-semibold text-brand-text">No job matches found yet</p>
+          <p className="text-xs mt-1 text-brand-muted max-w-sm mx-auto">
             Upload your resume to discover matching job profiles from our database.
           </p>
         </div>
@@ -118,22 +118,23 @@ export default function JobMatchList({ matches = [] }) {
                 dataKey={yDataKey} 
                 type="category" 
                 width={130}
-                tick={{ fontSize: 13, fontWeight: 600, fill: '#64748b' }}
+                tick={{ fontSize: 13, fontWeight: 600, fill: '#AAA9A1' }}
                 tickLine={false}
                 axisLine={false}
               />
               <Tooltip 
                 formatter={(value) => [`${value}% Match`, 'Confidence']}
                 contentStyle={{
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  backgroundColor: '#141713',
+                  border: '1px solid #2C302A',
                   borderRadius: '12px',
-                  boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)'
+                  color: '#F3F1EC',
+                  boxShadow: '0 14px 28px rgba(0,0,0,0.35)'
                 }}
               />
               <Bar 
                 dataKey="match" 
-                fill="#6366f1" 
+                fill="#B8A1FF" 
                 maxBarSize={28}
                 shape={<CustomBar />}
               />
@@ -145,10 +146,10 @@ export default function JobMatchList({ matches = [] }) {
           {safeMatches.map((role, i) => (
             <div 
               key={i}
-              className="p-4 rounded-2xl bg-white dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800 space-y-3"
+              className="p-4 rounded-2xl bg-[#111310] border border-brand-border space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                <h4 className="font-bold text-sm text-brand-text">
                   {role.name || role.role}
                 </h4>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getScoreBadgeColor(role.match)}`}>
@@ -158,10 +159,10 @@ export default function JobMatchList({ matches = [] }) {
 
               {role.required_skills && role.required_skills.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Required Skills:</p>
+                  <p className="text-[11px] font-semibold text-brand-muted uppercase tracking-wider">Required Skills:</p>
                   <div className="flex flex-wrap gap-1">
                     {role.required_skills.slice(0, 5).map((sk, idx) => (
-                      <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px]">
+                      <span key={idx} className="px-2 py-0.5 rounded-md bg-[#1C2119] text-brand-muted text-[11px]">
                         {sk}
                       </span>
                     ))}

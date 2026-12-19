@@ -17,6 +17,9 @@ export default [
       globals: {
         window: 'readonly',
         document: 'readonly',
+        Blob: 'readonly',
+        URL: 'readonly',
+        CustomEvent: 'readonly',
         console: 'readonly',
         setTimeout: 'readonly',
         FormData: 'readonly',

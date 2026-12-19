@@ -1,133 +1,43 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { 
-  Bars3Icon, 
-  XMarkIcon,
-  SunIcon,
-  MoonIcon,
-  SparklesIcon,
-  ArrowRightIcon
-} from '@heroicons/react/24/outline';
+import { ArrowUpRight, ChevronDown, FileText, Menu, MessageSquareText, Milestone, Target, X } from 'lucide-react';
+import { useAuth } from '../auth/useAuth';
 
-export function Header({ darkMode, setDarkMode }) {
+export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const location = useLocation();
-
-  const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'Analyze Resume', path: '/upload' },
-    { name: 'Dashboard', path: '/dashboard' },
+  const { user, logout } = useAuth();
+  const tools = [
+    { name: 'Resume intelligence', tab: 'analyzer', icon: FileText },
+    { name: 'Role matching', tab: 'matcher', icon: Target },
+    { name: 'Interview studio', tab: 'interview', icon: MessageSquareText },
+    { name: 'Skills and roadmap', tab: 'development', icon: Milestone },
   ];
+  const hidePrimaryNav = location.pathname === '/login' || location.pathname === '/signup';
 
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-xl bg-white/75 dark:bg-slate-950/75 border-b border-slate-200/60 dark:border-slate-800/60 transition-colors">
-      <nav className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
-        <div className="flex h-18 items-center justify-between py-4">
-          {/* Brand */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <SparklesIcon className="w-6 h-6" />
-            </div>
-            <div>
-              <span className="text-xl font-extrabold tracking-tight gradient-text">
-                NamAI Copilot
-              </span>
-              <div className="flex items-center gap-1.5 -mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider uppercase">Career AI</span>
-              </div>
-            </div>
-          </Link>
-          
-          {/* Desktop Navigation Links */}
-          <div className="hidden md:flex items-center space-x-1 glass-pill px-4 py-1.5 rounded-full border shadow-sm">
-            {navLinks.map((link) => {
-              const isActive = location.pathname === link.path;
-              return (
-                <Link
-                  key={link.path}
-                  to={link.path}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-                    isActive 
-                      ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30' 
-                      : 'text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              );
-            })}
+    <header className="gsap-site-header sticky top-0 z-50 border-b border-brand-border bg-[#0A0B0B]/95">
+      <nav className="section-wrap flex min-h-[68px] items-center justify-between gap-5" aria-label="Main navigation">
+        <Link to="/" className="flex items-center gap-3" aria-label="NamAI home">
+          <span className="gsap-brand-mark grid h-9 w-9 place-items-center border border-[#75F0C1] font-display text-lg font-semibold text-brand-purple">N</span>
+          <span><span className="block font-display text-[15px] font-semibold tracking-tight">NamAI</span><span className="mt-0.5 hidden font-mono text-[9px] uppercase tracking-[.15em] text-brand-muted sm:block">Career copilot</span></span>
+        </Link>
+        {!hidePrimaryNav && <div className="gsap-desktop-nav hidden items-center gap-7 md:flex">
+          <Link to="/" className={`text-xs transition-colors ${location.pathname === '/' ? 'text-brand-text' : 'text-brand-muted hover:text-brand-text'}`}>Platform</Link>
+          <div className="gsap-tools-menu-wrap">
+            <button type="button" aria-expanded={toolsOpen} aria-haspopup="menu" onClick={() => setToolsOpen((open) => !open)} className="gsap-tools-menu-trigger text-xs text-brand-muted hover:text-brand-text">Tools<ChevronDown size={13} className={toolsOpen ? 'rotate-180' : ''} /></button>
+            {toolsOpen && <div className="gsap-tools-menu" role="menu">{tools.map(({ name, tab, icon: Icon }) => <Link key={tab} role="menuitem" to={user ? `/dashboard?tab=${tab}` : '/signup'} onClick={() => setToolsOpen(false)}><Icon size={15} /><span>{name}</span><ArrowUpRight size={12} /></Link>)}</div>}
           </div>
-
-          {/* Right Action Controls */}
-          <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2.5 rounded-2xl text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 transition-all border border-slate-200/50 dark:border-slate-700/50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              title={darkMode ? 'Switch to Light mode' : 'Switch to Dark mode'}
-              aria-label="Toggle theme"
-            >
-              {darkMode ? (
-                <SunIcon className="w-5 h-5 text-amber-400" />
-              ) : (
-                <MoonIcon className="w-5 h-5 text-indigo-600" />
-              )}
-            </button>
-
-            {/* Quick Launch CTA */}
-            <Link 
-              to="/upload" 
-              className="hidden lg:inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-5 py-2.5 rounded-2xl font-semibold text-sm shadow-md shadow-indigo-500/25 hover:shadow-lg hover:shadow-indigo-500/35 transition-all hover:-translate-y-0.5"
-            >
-              <span>Scan Resume</span>
-              <ArrowRightIcon className="w-4 h-4" />
-            </Link>
-
-            {/* Mobile Menu Button */}
-            <button 
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-2xl text-slate-700 dark:text-slate-200 md:hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile menu dropdown */}
-        {mobileMenuOpen && (
-          <div className="md:hidden py-4 space-y-1.5 border-t border-slate-200/60 dark:border-slate-800/60 animate-fadeIn">
-            {navLinks.map((link) => {
-              const isActive = location.pathname === link.path;
-              return (
-                <Link 
-                  key={link.path}
-                  to={link.path} 
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-4 py-2.5 rounded-xl font-medium text-sm transition-colors ${
-                    isActive 
-                      ? 'bg-indigo-600 text-white' 
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {link.name}
-                </Link>
-              );
-            })}
-            <div className="pt-2">
-              <Link 
-                to="/upload" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-3 rounded-xl font-semibold text-sm shadow-md"
-              >
-                <span>Upload Resume</span>
-                <ArrowRightIcon className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-        )}
+          <Link to="/#workflow" className="text-xs text-brand-muted transition-colors hover:text-brand-text">How it works</Link>
+          <Link to="/dashboard" className="text-xs text-brand-muted transition-colors hover:text-brand-text">Workspace</Link>
+        </div>}
+        {!hidePrimaryNav && <div className="hidden items-center gap-4 md:flex">
+          {user ? <><Link to="/dashboard" className="text-xs text-brand-muted hover:text-brand-text">{user.fullName || 'My account'}</Link><button type="button" onClick={() => logout().catch((error) => console.error('Sign out failed:', error))} className="text-xs text-brand-muted hover:text-brand-text">Sign out</button></> : <><Link to="/login" className="text-xs text-brand-muted hover:text-brand-text">Sign in</Link><Link to="/signup" className="btn-primary min-h-9 px-4 text-xs">Get started<ArrowUpRight size={14} /></Link></>}
+        </div>}
+        {!hidePrimaryNav && <button type="button" aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} className="grid h-10 w-10 place-items-center border border-brand-border text-brand-text md:hidden">{mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}</button>}
       </nav>
+      {mobileMenuOpen && <div className="gsap-mobile-nav border-t border-brand-border bg-[#10100F] px-5 py-4 md:hidden"><div className="mx-auto flex max-w-6xl flex-col gap-1"><Link to="/" onClick={() => setMobileMenuOpen(false)} className="px-3 py-3 text-sm text-brand-muted">Platform</Link><span className="px-3 pt-3 font-mono text-[9px] uppercase tracking-widest text-brand-muted">Tools</span>{tools.map(({ name, tab, icon: Icon }) => <Link key={tab} to={user ? `/dashboard?tab=${tab}` : '/signup'} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-3 text-sm text-brand-muted"><Icon size={15} />{name}</Link>)}<Link to="/#workflow" onClick={() => setMobileMenuOpen(false)} className="px-3 py-3 text-sm text-brand-muted">How it works</Link>{user ? <button type="button" onClick={async () => { setMobileMenuOpen(false); await logout(); }} className="px-3 py-3 text-left text-sm text-brand-muted">Sign out</button> : <><Link to="/login" onClick={() => setMobileMenuOpen(false)} className="px-3 py-3 text-sm text-brand-muted">Sign in</Link><Link to="/signup" onClick={() => setMobileMenuOpen(false)} className="btn-primary mt-2 min-h-11 px-4 text-sm">Create account<ArrowUpRight size={15} /></Link></>}</div></div>}
     </header>
   );
 }

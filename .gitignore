@@ -9,6 +9,8 @@ npm-debug.log*
 
 # Backend uploads
 backend/uploads/
+backend/data/*.sqlite
+backend/data/*.sqlite-*
 
 # Frontend
 frontend/dist/

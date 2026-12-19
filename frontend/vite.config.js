@@ -16,7 +16,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: process.env.NAMAI_BACKEND_URL || 'http://localhost:5002',
         changeOrigin: true
       }
     }

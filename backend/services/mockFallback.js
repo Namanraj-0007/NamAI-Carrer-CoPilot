@@ -287,53 +287,32 @@ function analyzeResume(resumeText) {
   const ats_tips = [
     'Use standard sans-serif typography and consistent heading styles so parsers do not scramble section orders.',
     `Ensure target keywords (${missing_skills[0] || 'TypeScript'}, ${missing_skills[1] || 'Docker'}) appear naturally in both your Skills section and Work Experience bullets.`,
-    'Apply the Google XYZ Formula: "Accomplished [X] as measured by [Y] by doing [Z]" for every project accomplishment.'
+    'State the action, scope, and outcome in each bullet. Add numbers only when you can verify them.'
   ];
 
-  // 11. Real Bullet Rewrites
-  const sampleWeak = bulletAnalysis.weakBullets[0] || {
-    text: 'Worked on front-end features and APIs for web applications',
-    reason: 'Uses passive phrasing and lacks measurable business or performance metrics'
-  };
-  const sampleWeak2 = bulletAnalysis.weakBullets[1] || {
-    text: 'Helped maintain backend services and fixed software bugs',
-    reason: 'Vague description without quantifiable throughput or scale'
-  };
-
+  // Rewrite only bullets found in the submitted resume; never invent source text.
   const primarySkill = allSkillsFlat[0] || 'modern web';
-  const secondarySkill = allSkillsFlat[1] || 'Node.js';
-
-  const bullet_rewrites = [
-    {
-      original: sampleWeak.text,
-      critique: sampleWeak.reason,
-      improved: `Architected modular responsive components in ${primarySkill}, improving page performance by 35% and boosting user retention across 25k+ monthly active users`
-    },
-    {
-      original: sampleWeak2.text,
-      critique: sampleWeak2.reason,
-      improved: `Engineered scalable RESTful microservices in ${secondarySkill}, reducing database query latency by 42% and sustaining 99.9% service uptime`
-    }
-  ];
+  const bullet_rewrites = bulletAnalysis.weakBullets.slice(0, 3).map((bullet) => ({
+    original: bullet.text,
+    critique: bullet.reason,
+    improved: `Describe your contribution to ${primarySkill} in active language, then add an outcome you can verify.`
+  }));
 
   // 12. Learning Roadmap
-  const roadmap = [
-    `Week 1: Deep dive into ${missing_skills[0] || 'TypeScript'} architecture and type-safe state patterns`,
-    `Week 2: Build and deploy containerized services using ${missing_skills[1] || 'Docker and PostgreSQL'}`,
-    `Week 3: Set up automated CI/CD pipelines with GitHub Actions and end-to-end testing`,
-    'Week 4: Rewrite resume bullet points with quantified outcomes and prepare system design interview frameworks'
-  ];
+  const roadmap = missing_skills.map((skill, index) => ({
+    week: index + 1,
+    title: `Review ${skill} for your target role`,
+    objective: `Confirm whether ${skill} is relevant to the roles you want, then choose a learning resource or project if it is.`
+  }));
 
   // 13. Job Matches
   const jobMatches = getAllRelevantMatches(allSkillsFlat, domain);
 
   // 14. Recommended Roles
-  const recommended_roles = jobMatches.length > 0 
-    ? jobMatches.slice(0, 3).map(j => j.name)
-    : [`${domain.split(' ')[0]} Developer`, 'Software Engineer', 'Full Stack Developer'];
+  const recommended_roles = jobMatches.slice(0, 3).map(j => j.name);
 
   // 15. Executive Summary
-  const executive_summary = `Candidate demonstrates a ${verdictQuality(resume_score)} profile for ${domain} (${experience_level} stage). With ${allSkillsFlat.length} verified technical competencies and an overall ATS score of ${resume_score}/100, your resume exhibits ${sections.experience ? 'well-structured work history' : 'promising technical foundation'}. Prioritize adding ${missing_skills.slice(0, 2).join(' and ')} and embedding metrics in every bullet point to maximize recruiter callback rates.`;
+  const executive_summary = `The resume text suggests a ${verdictQuality(resume_score)} profile for ${domain} (${experience_level} stage). The local heuristic detected ${allSkillsFlat.length} technical skills and estimated an ATS-style score of ${resume_score}/100. Consider adding ${missing_skills.slice(0, 2).join(' and ') || 'role-specific skills'} and documenting outcomes you can verify.`;
 
   return {
     candidate_name: contact.candidate_name,
@@ -360,14 +339,15 @@ function analyzeResume(resumeText) {
     bullet_rewrites,
     career_suggestions: [
       `Incorporate ${missing_skills[0] || 'modern deployment tooling'} into a featured open-source repository`,
-      'Transform bullet points using quantifiable performance metrics (%, $, latency, active users)',
+      'Add outcomes to resume bullets only when you can substantiate them',
       'Review technical interview patterns in data structures, algorithms, and system design'
     ],
     roadmap,
     jobMatches,
     executive_summary,
     suggestions: executive_summary,
-    analysisDate: new Date().toISOString()
+    analysisDate: new Date().toISOString(),
+    analysis_mode: 'local_heuristic'
   };
 }
 
@@ -377,4 +357,252 @@ function verdictQuality(score) {
   return 'developing';
 }
 
-module.exports = { analyzeResume };
+function matchJobDescription(resumeSkills = [], resumeText = '', jobDescription = '', jobTitle = 'Software Engineer', company = 'Target Company') {
+  const jdLower = (jobDescription || '').toLowerCase();
+  const textLower = (resumeText || '').toLowerCase();
+  const skillsArray = Array.isArray(resumeSkills) ? resumeSkills.map(s => String(s).toLowerCase().trim()) : [];
+
+  // Common tech keywords bank
+  const techKeywords = [
+    'react', 'next.js', 'vue', 'angular', 'typescript', 'javascript', 'html', 'css', 'tailwind',
+    'node.js', 'node', 'express', 'python', 'django', 'fastapi', 'java', 'spring', 'go', 'golang',
+    'sql', 'postgresql', 'mysql', 'mongodb', 'redis', 'graphql', 'rest api', 'restful',
+    'docker', 'kubernetes', 'aws', 'gcp', 'azure', 'ci/cd', 'github actions', 'git', 'linux',
+    'microservices', 'system design', 'distributed systems', 'unit testing', 'jest', 'cypress',
+    'agile', 'scrum', 'performance optimization', 'scalability', 'security', 'machine learning',
+    'data structures', 'algorithms'
+  ];
+
+  const jdRequiredSkills = [];
+  techKeywords.forEach(kw => {
+    if (jdLower.includes(kw) && !jdRequiredSkills.includes(kw)) {
+      jdRequiredSkills.push(kw);
+    }
+  });
+
+  // If JD is short or didn't match many keywords, seed with reasonable skills for jobTitle
+  if (jdRequiredSkills.length < 3) {
+    if (/frontend|react|ui|web/i.test(jobTitle)) {
+      jdRequiredSkills.push('react', 'typescript', 'javascript', 'css', 'tailwind', 'html', 'rest api');
+    } else if (/backend|node|api|platform/i.test(jobTitle)) {
+      jdRequiredSkills.push('node.js', 'sql', 'postgresql', 'docker', 'redis', 'rest api', 'microservices');
+    } else if (/full\s*stack/i.test(jobTitle)) {
+      jdRequiredSkills.push('react', 'node.js', 'typescript', 'sql', 'docker', 'rest api', 'git');
+    } else if (/ai|ml|data|genai/i.test(jobTitle)) {
+      jdRequiredSkills.push('python', 'machine learning', 'sql', 'docker', 'rest api', 'algorithms');
+    } else {
+      jdRequiredSkills.push('javascript', 'git', 'sql', 'rest api', 'agile', 'docker');
+    }
+  }
+
+  const matchingSkills = [];
+  const missingSkills = [];
+
+  jdRequiredSkills.forEach(reqSkill => {
+    const isMatched = skillsArray.some(s => s.includes(reqSkill) || reqSkill.includes(s)) ||
+                      textLower.includes(reqSkill);
+    if (isMatched) {
+      matchingSkills.push(reqSkill);
+    } else {
+      missingSkills.push(reqSkill);
+    }
+  });
+
+  const totalReq = jdRequiredSkills.length || 1;
+  const matchPercentage = Math.min(96, Math.max(35, Math.round((matchingSkills.length / totalReq) * 100)));
+
+  // Extract missing keywords
+  const keywordGaps = missingSkills.slice(0, 6);
+
+  // Recommendations
+  const suggestedModifications = [
+    `Emphasize experience with ${missingSkills.slice(0, 2).join(' and ') || 'cloud architecture'} in your latest work history.`,
+    `Incorporate key phrases from the ${jobTitle} description directly into your skills and summary sections.`,
+    `Highlight quantifiable metrics that align with ${company}'s operational goals and team scale.`
+  ];
+
+  return {
+    jobTitle,
+    company,
+    matchPercentage,
+    matchingSkills,
+    missingSkills,
+    keywordGaps,
+    suggestedModifications,
+    comparisonDate: new Date().toISOString()
+  };
+}
+
+function generateCoverLetter({ candidateName = '[Your name]', skills = [], jobTitle = '[Job title]', company = '[Company]', jobDescription = '' }) {
+  const primarySkills = skills?.length ? skills.slice(0, 4).join(', ') : '[relevant skills from your experience]';
+  const roleFocus = jobDescription.trim()
+    ? 'I am interested in the role’s responsibilities and would welcome the chance to discuss how my experience fits.'
+    : 'I would welcome the chance to discuss how my experience fits the role.';
+
+  return `Dear Hiring Team at ${company},
+
+I am applying for the ${jobTitle} role. My resume includes experience with ${primarySkills}. [Add a relevant project or contribution from your own experience.]
+
+${roleFocus}
+
+Thank you for your consideration.
+
+Sincerely,
+${candidateName}
+
+Draft note: Replace the bracketed text with details you can verify.`;
+}
+
+const INTERVIEW_QUESTIONS_BANK = {
+  technical: {
+    'Frontend': [
+      { id: 1, question: "Explain the Virtual DOM reconciliation algorithm in React. How do keys optimize this process?", focus: "Tree diffing, fiber architecture, stability of keys" },
+      { id: 2, question: "How would you optimize Core Web Vitals (specifically LCP and CLS) on a high-traffic web application?", focus: "Asset loading, image optimization, layout shift prevention, SSR/SSG" },
+      { id: 3, question: "Describe how TypeScript's type system handles generics and conditional types in production codebases.", focus: "Generic constraints, infer keyword, compile-time safety" }
+    ],
+    'Backend': [
+      { id: 1, question: "How would you design a rate limiter for a public RESTful API to handle millions of requests?", focus: "Token bucket / Leaky bucket, Redis caching, distributed synchronization" },
+      { id: 2, question: "Explain database indexing in PostgreSQL. When does a B-Tree index degrade, and how do composite indexes work?", focus: "Execution plans, sequential scans, left-prefix rule" },
+      { id: 3, question: "What strategies do you employ to prevent race conditions and ensure idempotency in distributed microservices?", focus: "Idempotency keys, database transactions, distributed locks" }
+    ],
+    'Full Stack': [
+      { id: 1, question: "Walk through end-to-end authentication using JWT and Refresh Tokens with secure HTTP-only cookies.", focus: "CSRF, XSS prevention, rotation strategies, token revocation" },
+      { id: 2, question: "How do you decide between Client-Side Rendering, Server-Side Rendering, and Incremental Static Regeneration?", focus: "SEO, TTFB, caching dynamics, personalized user data" },
+      { id: 3, question: "Describe how you monitor and debug an unexpected memory leak spanning both frontend and backend services.", focus: "Heap snapshots, garbage collection, event listener leaks, APM tools" }
+    ]
+  },
+  behavioral: [
+    { id: 1, question: "Tell me about a time you had a technical disagreement with a teammate or lead. How did you resolve it?", focus: "Empathy, objective data/benchmarks, team alignment, constructive compromise" },
+    { id: 2, question: "Describe a project where you faced tight deadlines and unexpected scope creep. How did you prioritize?", focus: "Trade-off analysis, transparent stakeholder communication, MVP delivery" },
+    { id: 3, question: "Give an example of a failure or major outage you were involved in. What did you learn and implement to prevent recurrence?", focus: "Ownership, blameless post-mortem, automated guardrails" }
+  ],
+  system_design: [
+    { id: 1, question: "Design a URL shortening service like TinyURL with high availability and low latency read operations.", focus: "Base62 encoding, caching tier (Redis), database partitioning, collisions" },
+    { id: 2, question: "Design an active notification system that dispatches push, email, and SMS notifications at scale.", focus: "Message queues (Kafka/RabbitMQ), rate limiting per provider, worker pools" }
+  ]
+};
+
+function generateInterviewQuestion({ role = 'Full Stack Developer', category = 'technical', questionIndex = 0 }) {
+  let cat = (category || 'technical').toLowerCase();
+  if (!['technical', 'behavioral', 'system_design'].includes(cat)) cat = 'technical';
+
+  let list = [];
+  if (cat === 'technical') {
+    const roleKey = /frontend/i.test(role) ? 'Frontend' : /backend/i.test(role) ? 'Backend' : 'Full Stack';
+    list = INTERVIEW_QUESTIONS_BANK.technical[roleKey] || INTERVIEW_QUESTIONS_BANK.technical['Full Stack'];
+  } else if (cat === 'system_design') {
+    list = INTERVIEW_QUESTIONS_BANK.system_design;
+  } else {
+    list = INTERVIEW_QUESTIONS_BANK.behavioral;
+  }
+
+  const selected = list[questionIndex % list.length] || list[0];
+  return {
+    category: cat,
+    role,
+    question: selected.question,
+    focusAreas: selected.focus,
+    totalQuestions: list.length,
+    questionNumber: (questionIndex % list.length) + 1
+  };
+}
+
+function evaluateInterviewAnswer({ question = '', answer = '', role = 'Software Engineer', category = 'technical' }) {
+  const ans = (answer || '').trim();
+  const wordCount = ans.split(/\s+/).filter(Boolean).length;
+
+  let relevance = 60;
+  let clarity = 60;
+  let technicalCorrectness = 60;
+  let completeness = 60;
+
+  if (wordCount > 30) {
+    relevance += 15;
+    clarity += 15;
+    completeness += 15;
+    technicalCorrectness += 15;
+  }
+  if (wordCount > 80) {
+    relevance += 10;
+    clarity += 10;
+    completeness += 15;
+    technicalCorrectness += 10;
+  }
+  if (/because|for example|measured by|specifically|resulted in|impact/i.test(ans)) {
+    clarity += 10;
+    completeness += 5;
+  }
+  if (/architecture|performance|scale|latency|security|cache|test|database|react|node/i.test(ans)) {
+    technicalCorrectness += 10;
+  }
+
+  relevance = Math.min(95, relevance);
+  clarity = Math.min(95, clarity);
+  technicalCorrectness = Math.min(95, technicalCorrectness);
+  completeness = Math.min(95, completeness);
+
+  const overallScore = Math.round((relevance + clarity + technicalCorrectness + completeness) / 4);
+
+  const strengths = [];
+  const improvements = [];
+
+  if (wordCount > 40) strengths.push("Articulated key points with reasonable context and depth.");
+  if (/for example|specifically|such as/i.test(ans)) strengths.push("Provided concrete examples to ground the explanation.");
+  if (strengths.length === 0) strengths.push("Directly addressed the core premise of the question.");
+
+  if (wordCount < 50) improvements.push("Elaborate on specific trade-offs and edge cases.");
+  if (!/\b(\d+|%|ms|users|scale)\b/.test(ans)) improvements.push("Incorporate quantifiable metrics or scale benchmarks.");
+  improvements.push("Structure using the STAR method (Situation, Task, Action, Result) for maximum hiring manager impact.");
+
+  const modelAnswer = `Start with a concise thesis, explain the objective and trade-offs, then describe an example from your own experience. Include only results you can verify. You can structure the result as: "This changed [measured outcome] by [verified amount] for [scope]." Conclude with lessons learned or monitoring you used.`;
+
+  return {
+    question,
+    overallScore,
+    metrics: {
+      relevance,
+      clarity,
+      technicalCorrectness,
+      completeness
+    },
+    strengths,
+    improvements,
+    modelAnswer,
+    evaluatedAt: new Date().toISOString()
+  };
+}
+
+function improveBullet({ bullet = '', targetRole = 'Software Engineer' }) {
+  const original = (bullet || '').trim();
+  if (!original) {
+    return {
+      original: '',
+      critique: 'No bullet point provided.',
+      improved: 'Add the action you took, the scope of the work, and an outcome or metric you can verify.'
+    };
+  }
+
+  const actionLed = original.replace(/^(worked on|helped with|responsible for|built|did|made)\s*/i, '');
+  const improved = `${actionLed.charAt(0).toUpperCase()}${actionLed.slice(1).replace(/[.\s]+$/, '')} [add a verified outcome or metric].`;
+
+  return {
+    original,
+    critique: `Use a clear action verb for the ${targetRole} role and add only outcomes or metrics you can verify.`,
+    improved
+  };
+}
+
+function generateSummary({ skills = [], experienceLevel = 'Mid', domain = 'Software Engineering', targetRole = 'Full Stack Engineer' }) {
+  const topSkills = skills.slice(0, 5).join(', ') || '[add your relevant skills]';
+  return `${experienceLevel}-level ${targetRole || domain} with skills including ${topSkills}. Interested in opportunities focused on ${domain}. Add specific achievements that reflect your own experience.`;
+}
+
+module.exports = { 
+  analyzeResume, 
+  matchJobDescription, 
+  generateCoverLetter, 
+  generateInterviewQuestion, 
+  evaluateInterviewAnswer, 
+  improveBullet, 
+  generateSummary 
+};

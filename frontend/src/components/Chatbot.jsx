@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useAnalysis } from '../store/AnalysisContext';
+import { useAnalysis } from '../store/useAnalysis';
 import { sendChatMessage } from '../services/api';
 import { 
   PaperAirplaneIcon, 
