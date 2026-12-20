@@ -37,7 +37,7 @@ function makePdf(text) {
 async function main() {
   const request = (route, { method = 'GET', body, cookie, headers = {} } = {}) => fetch(`${base}${route}`, {
     method,
-    headers: { ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+    headers: { origin: process.env.FRONTEND_URL || 'http://localhost:5173', ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
     body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
   });
   const getCookie = (response) => response.headers.get('set-cookie')?.split(';', 1)[0];

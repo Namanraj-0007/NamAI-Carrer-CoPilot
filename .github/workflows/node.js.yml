@@ -38,5 +38,10 @@ jobs:
     - name: Lint frontend
       run: npm --prefix frontend run lint
 
+    - name: Audit lockfiles
+      run: |
+        npm --prefix backend audit --audit-level=high
+        npm --prefix frontend audit --audit-level=high
+
     - name: Build frontend
       run: npm --prefix frontend run build

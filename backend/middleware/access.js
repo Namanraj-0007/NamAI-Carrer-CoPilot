@@ -16,6 +16,7 @@ const aiAccess = [
   (req, res, next) => configured() ? requireAiConsent(req, res, next) : next(),
   limit(process.env.AI_LIMIT || 40, true),
   limit(process.env.AI_DAILY_LIMIT || 300, true, 86400000),
+  require('../security/ai').admit,
 ];
 
 function observe(req, res, next) {
@@ -23,6 +24,7 @@ function observe(req, res, next) {
   res.set('X-Request-Id', req.id);
   const start = Date.now();
   res.on('finish', () => {
+    require('../security/events').record(req,res).catch(()=>console.error('Activity update failed.'));
     const path = req.route?.path || (req.originalUrl.startsWith('/api/') ? 'api' : 'static');
     console.info(JSON.stringify({ id: req.id, method: req.method, path, status: res.statusCode, ms: Date.now() - start }));
   });
@@ -33,9 +35,9 @@ function checkOrigin(origins) {
   return (req, res, next) => {
     if (['GET','HEAD','OPTIONS'].includes(req.method)) return next();
     const source = req.get('Origin') || req.get('Referer');
-    if (!source && req.get('Sec-Fetch-Site') !== 'cross-site') return next();
+    if (!source) return res.status(403).json({error:'Origin or Referer required.'});
     try {
-      if (origins.has(new URL(source).origin)) return next();
+      if (origins.has(req.get('Origin') || new URL(source).origin)) return next();
     } catch { /* Reject malformed origins. */ }
     res.status(403).json({ error: 'Request origin is not allowed.' });
   };

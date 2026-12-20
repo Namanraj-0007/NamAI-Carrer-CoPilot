@@ -25,8 +25,8 @@ function loadStoredState(storageKey) {
         error: null
       };
     }
-  } catch (e) {
-    console.warn('Could not parse stored state:', e);
+  } catch {
+    console.warn('Could not parse cached workspace.');
   }
   return null;
 }
@@ -275,7 +275,7 @@ export function AnalysisProvider({ children, user }) {
       userProfile: state.userProfile
     };
     try { localStorage.setItem(storageKey, JSON.stringify(toSave)); }
-    catch (error) { console.warn('Could not cache workspace state:', error); }
+    catch { console.warn('Could not cache workspace state.'); }
     if (!userId || !remoteSyncEnabled) return undefined;
     const timer = window.setTimeout(() => {
       const body = { state: toSave };

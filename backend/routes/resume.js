@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const multer = require('multer');
-const { extractTextFromPDF } = require('../services/pdfService');
+const uploads = require('../security/uploads');
 const { analyzeResume } = require('../services/groqService');
 const { getAllRelevantMatches } = require('../services/jobMatcher');
 const db = require('../db');
@@ -12,7 +12,7 @@ const { requireAuth, aiAccess } = require('../middleware/access');
 const upload = multer({
   storage: multer.memoryStorage(),
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
+    if (file.mimetype === 'application/pdf' || (file.mimetype === 'application/octet-stream' && file.originalname.toLowerCase().endsWith('.pdf'))) {
       cb(null, true);
     } else {
       cb(new Error('Only PDF files are allowed'), false);
@@ -22,7 +22,7 @@ const upload = multer({
 });
 
 // POST /api/uploadResume - Upload and extract text
-router.post('/uploadResume', requireAuth, (req, res) => {
+router.post('/uploadResume', requireAuth, uploads.slot, (req, res) => {
   upload.single('resume')(req, res, async (err) => {
     if (err) {
       const tooLarge = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE';
@@ -36,13 +36,13 @@ router.post('/uploadResume', requireAuth, (req, res) => {
     try {
       if (!req.file.size) return res.status(422).json({ error: 'The PDF is empty.' });
       if (!req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) return res.status(400).json({ error: 'Invalid PDF signature.' });
-      const text = await extractTextFromPDF(req.file.buffer);
+      req.parsing = true;
+      const result = await uploads.parse(req.file.buffer).finally(req.releaseUpload);
 
       res.json({ 
         success: true, 
-        text: text.substring(0, 16000),
-        truncated: text.length > 16000, originalLength: text.length,
-        filename: req.file.originalname.slice(0, 120),
+        ...result,
+        filename: req.file.originalname.replace(/[^a-z0-9_. -]/gi,'_').slice(0,120),
       });
     } catch (error) {
       const status = error.code === 'PDF_EXTRACTION_FAILED' ? 422 : 500;
@@ -65,6 +65,8 @@ router.post('/analyzeResume', aiAccess, async (req, res, next) => {
     const analysis = cached || await analyzeResume(text);
     if (analysis.analysis_mode === 'groq') {
       const local = require('../services/mockFallback').analyzeResume(text);
+      analysis.email = local.email;
+      analysis.phone = local.phone;
       analysis.resume_score = local.resume_score;
       analysis.ats_breakdown = local.ats_breakdown;
     }

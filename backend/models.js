@@ -7,6 +7,8 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
   full_name: { type: String, required: true, trim: true, maxlength: 80 },
   password_hash: { type: String, required: true, select: false },
+  activity: {type:[{_id:false,time:Number,event:String,success:Boolean}],default:[]},
+  session_revision: { type: Number, default: 0 },
   ai_consent: { type: Boolean, default: false },
   created_at: { type: Number, default: Date.now },
 }, { versionKey: false, collection: 'users' });
@@ -14,6 +16,10 @@ const userSchema = new Schema({
 const sessionSchema = new Schema({
   _id: { type: String },
   user_id: { type: String, required: true, index: true },
+  sid: {type:String,required:true},
+  seen: {type:Number,required:true,index:true},
+  created: {type:Number,required:true},
+  device: {type:String,required:true,maxlength:64},
   expires_at: { type: Number, required: true, index: true },
 }, { versionKey: false, collection: 'sessions' });
 

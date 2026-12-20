@@ -22,6 +22,7 @@ function openSqlite() {
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS auth_attempts(id TEXT PRIMARY KEY,n INTEGER,until INTEGER);
     CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE, full_name TEXT NOT NULL, password_hash TEXT NOT NULL, ai_consent INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
@@ -29,6 +30,14 @@ function openSqlite() {
     CREATE TABLE IF NOT EXISTS resume_analyses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, resume_hash TEXT NOT NULL, analysis_json TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(user_id, resume_hash));
     CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, messages_json TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
   `);
+  if (!sqlite.pragma('table_info(users)').some(col=>col.name==='activity')) {
+    sqlite.exec("ALTER TABLE users ADD COLUMN activity TEXT NOT NULL DEFAULT '[]'");
+  }
+  const columns = sqlite.pragma('table_info(sessions)').map(col=>col.name);
+  for (const [column,type] of Object.entries({sid:'TEXT',device:'TEXT',created:'INTEGER',seen:'INTEGER'})) {
+    if (!columns.includes(column)) sqlite.exec(`ALTER TABLE sessions ADD COLUMN ${column} ${type}`);
+  }
+  sqlite.exec('CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires_at)');
   return sqlite;
 }
 
@@ -43,7 +52,7 @@ async function connect() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error('MONGODB_URI is not configured.');
   if (mongoose.connection.readyState === 1) return { mode: 'mongodb' };
-  const options = { serverSelectionTimeoutMS: 12000, connectTimeoutMS: 12000, maxPoolSize: 10, autoIndex: true };
+  const options = { serverSelectionTimeoutMS: 12000, connectTimeoutMS: 12000, socketTimeoutMS: 15000, maxPoolSize: 10, autoIndex: true };
   try {
     await mongoose.connect(uri, options);
   } catch (error) {
@@ -79,22 +88,11 @@ async function findUserById(id) {
   return normalizeUser(await User.findById(id).lean());
 }
 
-async function createSession(session) {
-  if (useSqlite) openSqlite().prepare('INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)').run(session.tokenHash, session.userId, session.expiresAt);
-  else await Session.create({ _id: session.tokenHash, user_id: session.userId, expires_at: session.expiresAt });
-}
-
-async function findSession(tokenHash, now) {
-  if (useSqlite) {
-    const row = openSqlite().prepare('SELECT users.id,users.email,users.full_name,users.ai_consent,sessions.expires_at FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash, now);
-    openSqlite().prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
-    return row || null;
-  }
-  await Session.deleteMany({ expires_at: { $lte: now } });
-  const session = await Session.findOne({ _id: tokenHash, expires_at: { $gt: now } }).lean();
-  if (!session) return null;
-  const user = await User.findById(session.user_id).lean();
-  return user ? { id: user._id, email: user.email, full_name: user.full_name, ai_consent: user.ai_consent, expires_at: session.expires_at } : null;
+async function replaceHash(user,replacement) {
+  const count = useSqlite
+    ? openSqlite().prepare('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?').run(replacement,user.id,user.password_hash).changes
+    : (await User.updateOne({_id:user.id,password_hash:user.password_hash},{$set:{password_hash:replacement}})).modifiedCount;
+  if (!count) throw Object.assign(new Error('Credentials changed'),{status:409});
 }
 
 async function deleteSession(tokenHash) {
@@ -116,9 +114,18 @@ async function getWorkspace(userId) {
   return record ? { state: record.state_json, updatedAt: record.updated_at } : null;
 }
 
+// Serialize new child records with account deletion, including late AI replies.
+function withOwner(userId,write) {
+  return mongoose.connection.transaction(async session=>{
+    const owner = await User.updateOne({_id:userId},{$inc:{session_revision:1}},{session});
+    if (!owner.matchedCount) throw Object.assign(new Error('Expired session'),{status:401});
+    return write(session);
+  });
+}
+
 async function saveWorkspace(userId, state, updatedAt = Date.now()) {
   if (useSqlite) openSqlite().prepare(`INSERT INTO user_data (user_id,state_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET state_json=excluded.state_json,updated_at=excluded.updated_at`).run(userId, JSON.stringify(state), updatedAt);
-  else await Workspace.updateOne({ _id: userId }, { $set: { state_json: state, updated_at: updatedAt } }, { upsert: true });
+  else await withOwner(userId,session=>Workspace.updateOne({ _id: userId }, { $set: { state_json: state, updated_at: updatedAt } }, { upsert: true, session }));
   return updatedAt;
 }
 
@@ -134,8 +141,8 @@ async function getCachedAnalysis(userId, resumeHash) {
 async function saveAnalysis(userId, resumeHash, analysis) {
   const createdAt = Date.now();
   if (useSqlite) {
-    openSqlite().prepare(`INSERT INTO resume_analyses (id,user_id,resume_hash,analysis_json,created_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,resume_hash) DO UPDATE SET analysis_json=excluded.analysis_json,created_at=excluded.created_at`).run(require('crypto').randomUUID(), userId, resumeHash, JSON.stringify(analysis), createdAt);
-  } else await ResumeAnalysis.updateOne({ user_id: userId, resume_hash: resumeHash }, { $set: { analysis, created_at: createdAt } }, { upsert: true });
+    openSqlite().prepare(`INSERT INTO resume_analyses (id,user_id,resume_hash,analysis_json,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?) ON CONFLICT(user_id,resume_hash) DO UPDATE SET analysis_json=excluded.analysis_json,created_at=excluded.created_at`).run(require('crypto').randomUUID(), userId, resumeHash, JSON.stringify(analysis), createdAt, userId);
+  } else await withOwner(userId,session=>ResumeAnalysis.updateOne({ user_id: userId, resume_hash: resumeHash }, { $set: { analysis, created_at: createdAt } }, { upsert: true, session }));
 }
 
 async function listAnalyses(userId, limit = 20) {
@@ -147,10 +154,10 @@ async function createConversation(userId, messages = []) {
   const now = Date.now();
   if (useSqlite) {
     const row = { id: require('crypto').randomUUID(), user_id: userId, title: 'New conversation', messages_json: JSON.stringify(messages), created_at: now, updated_at: now };
-    openSqlite().prepare('INSERT INTO conversations VALUES (@id,@user_id,@title,@messages_json,@created_at,@updated_at)').run(row);
+    openSqlite().prepare('INSERT INTO conversations SELECT @id,@user_id,@title,@messages_json,@created_at,@updated_at WHERE EXISTS (SELECT 1 FROM users WHERE id=@user_id)').run(row);
     return { id: row.id, title: row.title, messages, createdAt: now, updatedAt: now };
   }
-  const row = await Conversation.create({ user_id: userId, title: 'New conversation', messages, created_at: now, updated_at: now });
+  const [row] = await withOwner(userId,session=>Conversation.create([{ user_id: userId, title: 'New conversation', messages, created_at: now, updated_at: now }],{session}));
   return { id: String(row._id), title: row.title, messages: row.messages, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
@@ -194,19 +201,19 @@ async function deleteConversation(userId, id) {
   return (await Conversation.deleteOne({ user_id: userId, _id: id })).deletedCount > 0;
 }
 
-async function deleteAccount(id) {
+async function deleteAccount(id,verifiedHash) {
   if (useSqlite) {
     const db = openSqlite();
     return db.transaction(() => {
       db.prepare('DELETE FROM resume_analyses WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM conversations WHERE user_id = ?').run(id);
-      db.prepare('DELETE FROM users WHERE id = ?').run(id);
+      if (!db.prepare('DELETE FROM users WHERE id = ? AND password_hash = ?').run(id,verifiedHash).changes) throw Object.assign(new Error('Credentials changed'),{status:409});
     })();
   }
   await mongoose.connection.transaction(async session => {
     for (const model of [Session, ResumeAnalysis, Conversation]) await model.deleteMany({ user_id: id }, { session });
     await Workspace.deleteOne({ _id: id }, { session });
-    await User.deleteOne({ _id: id }, { session });
+    if (!(await User.deleteOne({ _id: id,password_hash:verifiedHash }, { session })).deletedCount) throw Object.assign(new Error('Credentials changed'),{status:409});
   });
 }
 
@@ -219,4 +226,4 @@ async function ready() {
   } catch { return false; }
 }
 
-module.exports = { deleteAccount, ready, connect, close, createUser, findUserByEmail, findUserById, createSession, findSession, deleteSession, setAiConsent, getWorkspace, saveWorkspace, getCachedAnalysis, saveAnalysis, listAnalyses, createConversation, listConversations, getConversation, appendConversationMessages, deleteConversation, useSqlite };
+module.exports = { openSqlite, replaceHash, deleteAccount, ready, connect, close, createUser, findUserByEmail, findUserById, deleteSession, setAiConsent, getWorkspace, saveWorkspace, getCachedAnalysis, saveAnalysis, listAnalyses, createConversation, listConversations, getConversation, appendConversationMessages, deleteConversation, useSqlite };

@@ -1,7 +1,9 @@
 const crypto = require('crypto');
-const db = require('../db');
+const sessions = require('../security/sessions');
 
-const SESSION_COOKIE = 'namai_session';
+const production = process.env.NODE_ENV === 'production';
+const SESSION_COOKIE = production ? '__Host-namai_session' : 'namai_session';
+const options = {httpOnly:true,secure:production || process.env.COOKIE_SECURE === 'true',sameSite:'lax',path:'/'};
 
 function getCookieValue(req, name) {
   const cookieHeader = req.headers.cookie || '';
@@ -13,27 +15,17 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function createSession(userId) {
+async function createSession(user,req,replacement) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  return db.createSession({ tokenHash: hashToken(token), userId, expiresAt }).then(() => ({ token, expiresAt }));
+  const old = getCookieValue(req,SESSION_COOKIE);
+  const expiresAt = await sessions.issue(user,hashToken(token),old && hashToken(old),req.get('user-agent') || '',replacement);
+  return {token,expiresAt};
 }
-
-function setSessionCookie(res, token, expiresAt) {
-  const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
-  const secure = process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true';
-  res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: maxAge * 1000,
-  });
+function setSessionCookie(res,token,expiresAt) {
+  res.cookie(SESSION_COOKIE,token,{...options,maxAge:Math.max(0,expiresAt-Date.now())});
 }
-
 function clearSessionCookie(res) {
-  const secure = process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true';
-  res.clearCookie(SESSION_COOKIE, { httpOnly: true, secure, sameSite: 'lax', path: '/' });
+  res.clearCookie(SESSION_COOKIE,options);
 }
 
 async function requireAuth(req, res, next) {
@@ -42,7 +34,7 @@ async function requireAuth(req, res, next) {
     if (!token) return res.status(401).json({ error: 'Authentication required.' });
 
     const now = Date.now();
-    const session = await db.findSession(hashToken(token), now);
+    const session = await sessions.find(hashToken(token), now);
 
     if (!session) {
       clearSessionCookie(res);
@@ -50,6 +42,7 @@ async function requireAuth(req, res, next) {
     }
 
     req.user = { id: session.id, email: session.email, fullName: session.full_name, aiConsent: Boolean(session.ai_consent) };
+    req.sid = session.sid;
     req.sessionTokenHash = hashToken(token);
     next();
   } catch (error) {

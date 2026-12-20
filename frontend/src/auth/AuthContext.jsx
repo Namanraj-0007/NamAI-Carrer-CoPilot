@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../services/api';
 import { AuthContext } from './AuthContextCore';
 
@@ -6,14 +6,20 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const endSession = useCallback(() => {
+    try { if (user) localStorage.removeItem('namai_career_copilot_state_v2_'+user.id); }
+    catch { /* Storage may be blocked by browser policy. */ }
+    setUser(null);
+  }, [user]);
   useEffect(() => {
-    const handleExpiredSession = () => setUser(null);
-    window.addEventListener('namai:auth-expired', handleExpiredSession);
+    window.addEventListener('namai:auth-expired', endSession);
+    return () => window.removeEventListener('namai:auth-expired', endSession);
+  }, [endSession]);
+  useEffect(() => {
     api.get('/auth/me')
       .then(({ data }) => setUser(data.user))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
-    return () => window.removeEventListener('namai:auth-expired', handleExpiredSession);
   }, []);
 
   const login = async (credentials) => {
@@ -30,7 +36,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     await api.post('/auth/logout');
-    setUser(null);
+    endSession();
   };
 
   const setAiConsent = async (consented) => {
@@ -39,6 +45,6 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout, setAiConsent }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, register, logout, endSession, setAiConsent }}>{children}</AuthContext.Provider>;
 }
 

@@ -27,3 +27,8 @@ backend/scripts
 backend/*test.js
 backend/data/*
 !backend/data/jobs.json
+
+backend/tests
+**/coverage
+**/test-results
+**/playwright-report

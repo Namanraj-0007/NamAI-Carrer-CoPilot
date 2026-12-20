@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAnalysis } from '../../store/useAnalysis';
 import { useAuth } from '../../auth/useAuth';
+import SecuritySettings from './SecuritySettings';
 import api, { checkHealth } from '../../services/api';
 import {
   Settings as SettingsIcon,
@@ -15,7 +16,7 @@ import {
 export default function SettingsView() {
   const [deletionError, setDeletionError] = useState('');
   const { state, dispatch, storageKey, syncStatus } = useAnalysis();
-  const { user, setAiConsent } = useAuth();
+  const { user, setAiConsent, endSession } = useAuth();
   const profile = state.userProfile || {};
 
   const [fullName, setFullName] = useState(profile.fullName || user?.fullName || '');
@@ -232,6 +233,7 @@ export default function SettingsView() {
           </button>
         </div>
       </div>
+      <SecuritySettings endSession={endSession} />
       <details className="surface p-4">
         <summary>Delete account</summary>
         <p className="my-4">Permanently remove your account, workspace, analyses and conversations. Re-enter your password to confirm.</p>
@@ -241,7 +243,7 @@ export default function SettingsView() {
           if (!window.confirm('Permanently delete this account and all its saved data?')) return;
           try {
             await api.delete('/auth/account', { data: { password } });
-            localStorage.removeItem(storageKey);
+            try { localStorage.removeItem(storageKey); } catch { /* Storage blocked. */ }
             window.location.replace('/');
           } catch (error) { setDeletionError(error.response?.data?.error || 'Deletion failed. Try again.'); }
         }}>

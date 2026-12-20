@@ -161,7 +161,7 @@ export default function AskAIView({ setActiveTab, compact = false, onClose }) {
     setLastFailed(null);
 
     try {
-      const response = await sendChatMessage(textToSend.trim(), analysis, conversationId, { jobTitle: targetRole, jobDescription });
+      const response = await sendChatMessage(textToSend.trim(), analysis || undefined, conversationId, { jobTitle: targetRole, jobDescription });
 
       const aiMsg = {
         id: `${response.requestId || `ai-${Date.now()}`}-assistant`,

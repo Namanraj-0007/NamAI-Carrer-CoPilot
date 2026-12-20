@@ -29,7 +29,7 @@ module.exports = async function browserCheck() {
   };
   try {
     await login(true);
-    const cookie = (await page.context().cookies()).find(c=>c.name==='namai_session');
+    const cookie = (await page.context().cookies()).find(c=>c.name==='__Host-namai_session');
     assert(cookie?.secure && cookie.httpOnly && cookie.sameSite === 'Lax');
     step = 'consent';
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/ai-consent') && r.ok()), button('Allow external AI processing').click()]);
@@ -100,7 +100,7 @@ module.exports = async function browserCheck() {
     const api = page.context().request;
     const me = await api.get('/api/auth/me',{timeout:5000});
     if (me.ok() && (await me.json()).user?.email === email) {
-      const deleted = await api.delete('/api/auth/account',{data:{password},timeout:10000});
+      const deleted = await api.delete('/api/auth/account',{data:{password},headers:{origin:process.env.FRONTEND_URL},timeout:10000});
       console.log('Synthetic cleanup',deleted.status());
     }
     } finally { await browser.close(); }

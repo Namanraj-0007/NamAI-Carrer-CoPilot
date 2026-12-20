@@ -27,8 +27,8 @@ export default function AuthPage({ mode = 'login' }) {
       if (isSignup) await register({ fullName: fullName.trim(), email: email.trim(), password });
       else await login({ email: email.trim(), password });
       const requestedPath = location.state?.from;
-      const nextPath = requestedPath?.pathname?.startsWith('/') && !requestedPath.pathname.startsWith('//')
-        ? `${requestedPath.pathname}${requestedPath.search || ''}`
+      const nextPath = ['/dashboard','/upload'].includes(requestedPath?.pathname)
+        ? `${requestedPath.pathname}${requestedPath.search?.startsWith('?') ? requestedPath.search : ''}`
         : '/dashboard';
       navigate(nextPath, { replace: true });
     } catch (requestError) {

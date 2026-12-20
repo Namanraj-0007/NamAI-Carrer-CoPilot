@@ -35,7 +35,7 @@ See [backend settings and routes](backend/README.md). With a key configured, ext
 
 ## Production
 
-Configure MONGODB_URI, FRONTEND_URL (exact public HTTPS origin) and GROQ_API_KEY in the service environment. Allow the host's outbound IPs in Atlas Network Access and grant the database user access to the application database. Use a transaction-capable MongoDB deployment and terminate HTTPS at one trusted proxy. Set PORT if required by the host.
+Provision AUTH_PEPPER as documented in backend/README.md. Configure MONGODB_URI, FRONTEND_URL (exact public HTTPS origin) and GROQ_API_KEY in the service environment. Allow the host's outbound IPs in Atlas Network Access and grant the database user access to the application database. Use a transaction-capable MongoDB deployment and terminate HTTPS at one trusted proxy. Set PORT if required by the host.
 
 ```sh
 npm run build
@@ -44,7 +44,7 @@ npm start
 
 The root build installs both lockfiles and builds the SPA. Express serves the assets and API together. GET /api/health returns 200 when the database responds and 503 when unavailable. No separate frontend host is needed.
 
-On Render, import render.yaml as a Blueprint and supply the three private settings above. For Docker, create a private production env file outside the build context with PORT=5001 and the settings above.
+On Render, import render.yaml as a Blueprint and supply the four private settings above. For Docker, create a private production env file outside the build context with PORT=5001 and the settings above.
 
 ```sh
 docker build -t namai .

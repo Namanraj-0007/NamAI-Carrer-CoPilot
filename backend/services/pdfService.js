@@ -19,9 +19,9 @@ async function extractTextFromPDF(input) {
     }
     return text;
   } catch (error) {
-    const safeError = new Error(error.name === 'PasswordException' ? 'Unlock the encrypted PDF before uploading.' : error.message.startsWith('The uploaded file') || error.message.startsWith('No readable text')
-      ? error.message
-      : 'The PDF could not be read. Try exporting it again as a text-based PDF.');
+    const safeError = new Error(error.name === 'PasswordException' ? 'Unlock the encrypted PDF before uploading.'
+      : error.message === 'No readable text found. Scanned image-only PDFs are not supported.'
+        ? error.message : 'The PDF could not be read. Try a text-based PDF.');
     safeError.code = 'PDF_EXTRACTION_FAILED';
     throw safeError;
   }

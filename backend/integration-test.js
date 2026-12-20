@@ -8,6 +8,8 @@ if (require.main === module) {
 tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'namai-qa-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'test.sqlite');
 process.env.GROQ_API_KEY = '';
+process.env.AUTH_PEPPER = require('node:crypto').randomBytes(32).toString('hex');
+process.env.AUTH_LIMIT = '100';
 process.env.NODE_ENV = 'development';
 process.env.DATABASE_DRIVER = 'sqlite';
 process.env.AI_LIMIT = '6';
@@ -49,10 +51,10 @@ async function run() {
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const email = `qa-${Date.now()}@example.test`;
-  const password = 'SafeSyntheticPassword123!';
+  const password = require('crypto').randomUUID();
   const request = (route, { method = 'GET', body, cookie, headers = {} } = {}) => fetch(`${base}${route}`, {
     method,
-    headers: { ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+    headers: { origin: 'http://localhost:5173', ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
     body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
   });
   const sessionCookie = (response) => response.headers.get('set-cookie')?.split(';', 1)[0];

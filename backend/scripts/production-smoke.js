@@ -1,6 +1,7 @@
 // Local production verification using the configured MongoDB and Groq services.
 const assert = require('node:assert/strict');
 process.env.NODE_ENV = 'production';
+// Use only with the deployment pepper configured, never generate a replacement here.
 process.env.PORT = '5089';
 process.env.FRONTEND_URL = 'http://localhost:5089';
 const app = require('../server');
