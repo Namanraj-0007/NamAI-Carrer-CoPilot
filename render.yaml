@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: namai
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_DRIVER
+        value: mongodb
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_CHAT_MODEL
+        value: openai/gpt-oss-20b
+      - key: MONGODB_URI
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

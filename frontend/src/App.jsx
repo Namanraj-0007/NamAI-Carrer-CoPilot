@@ -17,6 +17,9 @@ function RouteLoading() {
 
 function AppContent() {
   const location = useLocation();
+  useEffect(() => {
+    document.title = (location.pathname.split('/')[1] || 'Career workspace') + ' | NamAI';
+  }, [location.pathname]);
   const isDashboard = location.pathname === '/dashboard' || location.pathname.startsWith('/dashboard/');
 
   useEffect(() => {
@@ -27,7 +30,7 @@ function AppContent() {
     return (
       <Suspense fallback={<RouteLoading />}><Routes>
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<section className="p-8"><h1>404 · Page unavailable</h1><a href="/">Return home</a></section>} />
       </Routes></Suspense>
     );
   }
@@ -39,9 +42,11 @@ function AppContent() {
         <Suspense fallback={<RouteLoading />}><Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/upload" element={<ProtectedRoute><Navigate to="/dashboard?tab=analyzer" replace /></ProtectedRoute>} />
+          <Route path="/privacy" element={<article className="section-wrap py-12"><h1>Privacy</h1><p>NamAI stores your workspace, analyses and conversations on the server and caches workspace data in this browser. Uploaded PDFs are processed in memory. With consent, resume information, prompts and related context are sent to Groq. Revoke consent or delete your account in Settings. Clear browser data on other devices to remove their caches.</p></article>} />
+          <Route path="/terms" element={<article className="section-wrap py-12"><h1>Terms of use</h1><p>Only submit information you have permission to use. Review generated content for accuracy before sharing. Scores are estimates and cannot predict hiring decisions.</p></article>} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<section className="p-8"><h1>404 · Page unavailable</h1><a href="/">Return home</a></section>} />
         </Routes></Suspense>
       </main>
       {location.pathname !== '/login' && location.pathname !== '/signup' && <Footer />}

@@ -28,7 +28,7 @@ export default function AIConsentNotice() {
   return (
     <aside className="mb-6 rounded-2xl border border-brand-warning/30 bg-brand-warning/10 p-4 text-xs text-brand-text" aria-live="polite">
       <p className="font-bold">External AI processing is available</p>
-      <p className="mt-1 leading-relaxed">When enabled, resume text and prompts sent through AI features are processed by Groq. Choose whether to allow this for your account. You can change this later in Settings.</p>
+      <p className="mt-1 leading-relaxed">When enabled, resume text and prompts sent through AI features are processed by Groq. Without consent, external AI requests are blocked. Local mode runs on the NamAI server. You can change this later in Settings.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={enableConsent} disabled={saving} className="rounded-lg bg-brand-warning px-3 py-2 font-bold text-[#0A0B0B] disabled:opacity-60">
           {saving ? 'Saving…' : 'Allow external AI processing'}

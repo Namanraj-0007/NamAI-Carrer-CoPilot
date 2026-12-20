@@ -76,7 +76,7 @@ export default function JobMatcherView() {
         setCurrentMatch(res.match);
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
       setError(err.message || 'Job matching failed. Please try again.');
     } finally {
       setLoading(false);
@@ -92,6 +92,7 @@ export default function JobMatcherView() {
       matchPercentage: currentMatch.matchPercentage,
       matchingSkills: currentMatch.matchingSkills,
       missingSkills: currentMatch.missingSkills,
+      savedAt: Date.now(),
       date: new Date().toLocaleDateString()
     };
     dispatch({ type: 'SAVE_JOB_MATCH', payload: item });

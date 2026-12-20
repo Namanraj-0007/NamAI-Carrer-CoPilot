@@ -7,6 +7,7 @@ const { getAllRelevantMatches } = require('../services/jobMatcher');
 const db = require('../db');
 
 const router = express.Router();
+const { requireAuth, aiAccess } = require('../middleware/access');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -17,15 +18,15 @@ const upload = multer({
       cb(new Error('Only PDF files are allowed'), false);
     }
   },
-  limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
+  limits: { files: 1, fields: 0, fileSize: 5 * 1024 * 1024 } // 5MB limit
 });
 
 // POST /api/uploadResume - Upload and extract text
-router.post('/uploadResume', (req, res) => {
+router.post('/uploadResume', requireAuth, (req, res) => {
   upload.single('resume')(req, res, async (err) => {
     if (err) {
       const tooLarge = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE';
-      return res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'PDF must be 5 MB or smaller.' : 'Only PDF files are allowed.' });
+      return res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'PDF must be 5 MB or smaller.' : 'Upload one PDF using the resume field.' });
     }
 
     if (!req.file) {
@@ -33,11 +34,14 @@ router.post('/uploadResume', (req, res) => {
     }
 
     try {
+      if (!req.file.size) return res.status(422).json({ error: 'The PDF is empty.' });
+      if (!req.file.buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) return res.status(400).json({ error: 'Invalid PDF signature.' });
       const text = await extractTextFromPDF(req.file.buffer);
 
       res.json({ 
         success: true, 
         text: text.substring(0, 16000),
+        truncated: text.length > 16000, originalLength: text.length,
         filename: req.file.originalname.slice(0, 120),
       });
     } catch (error) {
@@ -48,7 +52,7 @@ router.post('/uploadResume', (req, res) => {
 });
 
 // POST /api/analyzeResume - Real AI + smart matching
-router.post('/analyzeResume', async (req, res) => {
+router.post('/analyzeResume', aiAccess, async (req, res, next) => {
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
@@ -59,6 +63,11 @@ router.post('/analyzeResume', async (req, res) => {
     const resumeHash = crypto.createHash('sha256').update(`${process.env.GROQ_MODEL || ''}\0${text}`).digest('hex');
     const cached = await db.getCachedAnalysis(req.user.id, resumeHash);
     const analysis = cached || await analyzeResume(text);
+    if (analysis.analysis_mode === 'groq') {
+      const local = require('../services/mockFallback').analyzeResume(text);
+      analysis.resume_score = local.resume_score;
+      analysis.ats_breakdown = local.ats_breakdown;
+    }
     if (!cached && analysis.analysis_mode === 'groq') await db.saveAnalysis(req.user.id, resumeHash, analysis);
     if (analysis.analysis_mode === 'groq') {
       const workspace = (await db.getWorkspace(req.user.id))?.state || {};
@@ -98,20 +107,21 @@ router.post('/analyzeResume', async (req, res) => {
       }
     });
   } catch (error) {
-    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
-    console.error('Resume analysis failed:', error.code || error.name || 'analysis_error');
-    res.status(500).json({ error: 'Analysis failed. Please try again.' });
+    return next(error);
   }
 });
 
-router.get('/resumeAnalyses', async (req, res, next) => {
+router.get('/resumeAnalyses', requireAuth, async (req, res, next) => {
   try { res.json({ analyses: await db.listAnalyses(req.user.id) }); }
   catch (error) { next(error); }
 });
 
 // GET /api/jobMatches
-router.get('/jobMatches', (req, res) => {
+router.get('/jobMatches', requireAuth, (req, res) => {
   try {
+    const { skills: raw, domain: name } = req.query;
+    if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 160)) return res.status(400).json({ error: 'Invalid domain.' });
+    if (raw !== undefined && (typeof raw !== 'string' || raw.split(',').length > 100 || raw.split(',').some(s => s.length > 60))) return res.status(400).json({ error: 'Use up to 100 skills of 60 characters each.' });
     const domain = req.query.domain || 'Frontend Development';
     const skills = req.query.skills 
       ? String(req.query.skills).split(',').map(s => s.trim()) 
@@ -119,7 +129,7 @@ router.get('/jobMatches', (req, res) => {
     const matches = getAllRelevantMatches(skills, domain);
     res.json({ success: true, matches });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to retrieve job matches: ' + error.message });
+    res.status(500).json({ error: 'Could not retrieve matches.' });
   }
 });
 

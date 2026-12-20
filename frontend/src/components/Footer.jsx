@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 const tools = [
+  ['Privacy', '/privacy'], ['Terms', '/terms'],
   ['Resume analyzer', '/upload'],
   ['Job description match', '/dashboard?tab=matcher'],
   ['Interview studio', '/dashboard?tab=interview'],

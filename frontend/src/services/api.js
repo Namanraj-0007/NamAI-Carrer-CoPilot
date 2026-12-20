@@ -8,7 +8,11 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
+    const response = error.response;
+    if (response?.status === 429 && response.headers['retry-after'] && typeof response.data === 'object' && response.data) {
+      response.data.error = (response.data.error || 'Too many requests.') + ' Retry in ' + response.headers['retry-after'] + ' seconds.';
+    }
+    if (response?.status === 401 && !['/auth/login','/auth/register','/auth/me'].includes(error.config?.url)) {
       window.dispatchEvent(new CustomEvent('namai:auth-expired'));
     }
     return Promise.reject(error);
@@ -83,7 +87,7 @@ export const generateSummary = async (payload) => {
 export const checkHealth = async () => {
   try {
     const res = await api.get('/health');
-    return res.data;
+    return { ...res.data, ai: res.data.mode || res.data.ai, hasApiKey: res.data.aiConfigured ?? res.data.hasApiKey };
   } catch {
     return { status: 'UNAVAILABLE', ai: 'Unavailable', hasApiKey: false };
   }

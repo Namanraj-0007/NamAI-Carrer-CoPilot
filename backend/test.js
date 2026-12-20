@@ -1,7 +1,10 @@
+process.env.GROQ_API_KEY = '';
 process.env.AI_MODE = 'local';
 const assert = require('assert');
 const { calculateRoleMatch, getAllRelevantMatches } = require('./services/jobMatcher');
 const { analyzeResume } = require('./services/mockFallback');
+assert.strictEqual(analyzeResume('Skills: React TypeScript').domain, 'Frontend Development');
+assert(Number.isFinite(analyzeResume('Education: Computer Science').resume_score));
 const { 
   chatResponse,
   matchJobDescription,

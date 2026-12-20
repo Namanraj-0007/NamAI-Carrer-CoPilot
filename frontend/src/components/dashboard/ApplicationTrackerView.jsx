@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 const STATUSES = [
-  { id: 'Interested', label: 'Interested', color: 'border-brand-border text-brand-muted bg-[#22211F]' },
+  { id: 'Interested', label: 'Saved', color: 'border-brand-border text-brand-muted bg-[#22211F]' },
   { id: 'Applied', label: 'Applied', color: 'border-brand-purple/40 text-brand-purple bg-brand-purple/10' },
   { id: 'Assessment', label: 'Assessment', color: 'border-brand-warning/40 text-brand-warning bg-brand-warning/10' },
   { id: 'Interview', label: 'Interview', color: 'border-brand-cyan/40 text-brand-cyan bg-brand-cyan/10' },
@@ -74,12 +74,12 @@ export default function ApplicationTrackerView() {
     if (editingApp) {
       dispatch({
         type: 'UPDATE_APPLICATION',
-        payload: { ...formData, id: editingApp.id }
+        payload: { ...formData, id: editingApp.id, statusChangedAt: editingApp.status === formData.status ? editingApp.statusChangedAt : Date.now() }
       });
     } else {
       dispatch({
         type: 'ADD_APPLICATION',
-        payload: { ...formData, id: `app-${Date.now()}` }
+        payload: { ...formData, statusChangedAt: Date.now(), id: `app-${Date.now()}` }
       });
     }
     setModalOpen(false);
@@ -92,7 +92,7 @@ export default function ApplicationTrackerView() {
   const handleStatusChange = (appId, newStatus) => {
     dispatch({
       type: 'UPDATE_APPLICATION',
-      payload: { id: appId, status: newStatus }
+      payload: { id: appId, status: newStatus, statusChangedAt: Date.now() }
     });
   };
 
@@ -212,13 +212,20 @@ export default function ApplicationTrackerView() {
 
       {/* KANBAN BOARD VIEW */}
       {viewMode === 'kanban' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4 overflow-x-auto pb-4">
+        <div className="grid grid-cols-1 md:grid-flow-col md:auto-cols-[240px] md:grid-cols-none gap-4 overflow-x-auto pb-4">
           {STATUSES.map((st) => {
             const columnApps = filtered.filter(a => a.status === st.id);
 
             return (
               <div
                 key={st.id}
+                onDragOver={event => event.preventDefault()}
+                onDrop={event => {
+                  event.preventDefault();
+                  const id = event.dataTransfer.getData('application/x-namai-id');
+                  const source = applications.find(item => String(item.id) === id);
+                  if (source && source.status !== st.id) handleStatusChange(source.id, st.id);
+                }}
                 className="rounded-2xl bg-[#161615] border border-[#2C2B28] p-3 flex flex-col min-w-[240px] xl:min-w-0"
               >
                 {/* Column Header */}
@@ -234,10 +241,13 @@ export default function ApplicationTrackerView() {
                   {columnApps.map((app) => (
                     <div
                       key={app.id}
+                      draggable
+                      onDragStart={event => event.dataTransfer.setData('application/x-namai-id', String(app.id))}
                       className="p-3.5 rounded-xl bg-[#22211F] border border-[#2C2B28] hover:border-brand-purple/40 transition-all space-y-2.5 group"
                     >
                       <div className="flex items-start justify-between gap-1">
                         <div>
+                          {!['Interested','Offer','Rejected'].includes(app.status) && Date.now() - (app.statusChangedAt || Date.parse(app.appliedDate)) >= 7 * 86400000 && <span className="text-xs text-brand-warning">Follow up</span>}
                           <h4 className="text-xs font-bold text-brand-text leading-snug">
                             {app.position}
                           </h4>

@@ -1,16 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileText, MessageSquareText, Milestone, MoveUpRight, ShieldCheck, Target, TrendingUp } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useAnalysis } from '../store/useAnalysis';
 import { useAuth } from '../auth/useAuth';
-import { analyzeResume } from '../services/api';
 import { useGsapPageMotion } from '../hooks/useGsapPageMotion';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SAMPLE_RESUME_TEXT = `ALEX CHEN\nFull Stack Software Engineer | alex.chen@example.com | San Francisco, CA\n\nPROFESSIONAL SUMMARY\nFull Stack Engineer with experience building web applications using React, TypeScript, Node.js, and PostgreSQL.\n\nTECHNICAL SKILLS\nReact, TypeScript, JavaScript, Tailwind CSS, Node.js, REST APIs, PostgreSQL, Docker\n\nPROFESSIONAL EXPERIENCE\nSenior Frontend Engineer | TechFlow Solutions | 2022 - Present\n- Built a component design system in React and Tailwind CSS used across four engineering teams.\n- Improved page performance by 42% through bundle optimization and Core Web Vitals improvements.\n\nEDUCATION\nB.S. in Computer Science | University of California, Berkeley`;
 
 const PREVIEW_SECTIONS = {
   resume: { label: 'Resume', eyebrow: '01 / Understand your story', title: 'See the strengths in your experience.', rows: [['01', 'Experience & outcomes'], ['02', 'Skills already in your resume'], ['03', 'Sections to strengthen']] },
@@ -28,11 +25,8 @@ const TOOLS = [
 const tickerItems = ['Your experience', 'Your direction', 'Your next move', 'Built around you'];
 
 export default function Landing() {
-  const navigate = useNavigate();
-  const { dispatch } = useAnalysis();
   const { user } = useAuth();
   const [preview, setPreview] = useState('resume');
-  const [loadingDemo, setLoadingDemo] = useState(false);
   const pageRef = useRef(null);
   const heroRef = useRef(null);
   const previewRef = useRef(null);
@@ -93,25 +87,6 @@ export default function Landing() {
     return () => context.revert();
   }, [preview]);
 
-  const handleDemo = async () => {
-    if (!user) {
-      navigate('/login', { state: { from: { pathname: '/dashboard' } } });
-      return;
-    }
-    setLoadingDemo(true);
-    dispatch({ type: 'LOADING' });
-    try {
-      const response = await analyzeResume(SAMPLE_RESUME_TEXT);
-      if (response?.analysis) dispatch({ type: 'ANALYSIS_SUCCESS', payload: response.analysis });
-      navigate('/dashboard');
-    } catch {
-      dispatch({ type: 'ERROR', payload: 'The sample resume could not be analyzed. Try again or upload your own.' });
-      navigate('/dashboard');
-    } finally {
-      setLoadingDemo(false);
-    }
-  };
-
   const activePreview = PREVIEW_SECTIONS[preview];
   const destination = (tab) => user ? `/dashboard?tab=${tab}` : '/signup';
 
@@ -121,7 +96,7 @@ export default function Landing() {
         <div className="hero-copy gsap-hero-copy">
           <p className="eyebrow flex items-center gap-3"><span className="gsap-live-dot" /> Career moves, with more clarity</p>
           <h1 data-split-reveal className="hero-title gsap-hero-title">Make your next<br /><span className="hero-title-outline">move</span> <em>matter.</em></h1>
-          <p className="gsap-hero-description">A career copilot that turns your experience into a clear plan for what comes next.</p>
+          <p className="gsap-hero-description">Review your resume and compare roles. With your consent, AI features send resume text and prompts to Groq. Local mode processes text on the NamAI server.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link to={user ? '/dashboard' : '/signup'} className="btn-primary gsap-cta min-h-12 px-6 text-sm">{user ? 'Open your workspace' : 'Get started'}<ArrowRight size={16} /></Link>
             <Link to="#tools" className="btn-secondary min-h-12 px-6 text-sm">Explore the tools<ArrowDown size={15} /></Link>
@@ -189,7 +164,7 @@ export default function Landing() {
         <div className="gsap-workflow-strip">{[['01', 'Know your story', 'Resume intelligence'], ['02', 'Choose a direction', 'Role comparison'], ['03', 'Build momentum', 'Interview & roadmap']].map(([number, title, note]) => <div key={number}><span>{number}</span><b>{title}</b><small>{note}</small><i>↗</i></div>)}</div>
       </section>
 
-      <section className="section-wrap gsap-final-cta" data-reveal><div><span className="data-label">The next move is yours</span><h2>Ready when <em>you are.</em></h2><p>Bring your resume. Bring a role in mind. Start making your next step clearer.</p></div><div className="gsap-final-actions"><Link to={user ? '/dashboard' : '/signup'} className="btn-primary min-h-12 px-6 text-sm">{user ? 'Open your workspace' : 'Create your workspace'}<ArrowRight size={16} /></Link><button type="button" onClick={handleDemo} disabled={loadingDemo} className="gsap-sample-link">{loadingDemo ? 'Preparing sample…' : 'Explore with a sample resume'} <ArrowUpRight size={14} /></button></div><div className="gsap-cta-orbit" aria-hidden="true"><span>✳</span><i /></div></section>
+      <section className="section-wrap gsap-final-cta" data-reveal><div><span className="data-label">The next move is yours</span><h2>Ready when <em>you are.</em></h2><p>Bring your resume. Bring a role in mind. Start making your next step clearer.</p></div><div className="gsap-final-actions"><Link to={user ? '/dashboard' : '/signup'} className="btn-primary min-h-12 px-6 text-sm">{user ? 'Open your workspace' : 'Create your workspace'}<ArrowRight size={16} /></Link><Link to={destination('analyzer')} className="gsap-sample-link">Review your resume <ArrowUpRight size={14} /></Link></div><div className="gsap-cta-orbit" aria-hidden="true"><span>✳</span><i /></div></section>
 
       <div className="section-wrap gsap-trust-row"><span><BriefcaseBusiness size={14} /> Real job descriptions</span><span><TrendingUp size={14} /> Progress you control</span><span><ShieldCheck size={14} /> Private workspace</span></div>
     </main>

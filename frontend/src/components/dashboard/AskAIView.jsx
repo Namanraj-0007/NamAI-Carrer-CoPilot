@@ -96,6 +96,7 @@ export default function AskAIView({ setActiveTab, compact = false, onClose }) {
   const [conversations, setConversations] = useState([]);
   const [conversationId, setConversationId] = useState(null);
   const [conversationLoading, setConversationLoading] = useState(true);
+  const [reload, setReload] = useState(0);
   const [conversationError, setConversationError] = useState('');
   const [lastFailed, setLastFailed] = useState(null);
   const [targetRole, setTargetRole] = useState(state.userProfile?.targetRole || '');
@@ -133,7 +134,7 @@ export default function AskAIView({ setActiveTab, compact = false, onClose }) {
     return () => { active = false; };
   // Load the user's saved conversations once when this workspace view mounts.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reload]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -331,8 +332,9 @@ export default function AskAIView({ setActiveTab, compact = false, onClose }) {
         ))}
       </div>
 
+      {compact && <button type="button" className="self-start px-4 py-2 text-xs text-brand-purple" aria-expanded={showTarget} onClick={() => setShowTarget(value => !value)}>{showTarget ? 'Hide target' : 'Set target role and job description'}</button>}
       {showTarget && <div className="grid gap-2 border-t border-[#2C2B28] bg-[#161615] p-4 sm:grid-cols-2"><label className="text-[10px] text-brand-muted">Target role<input value={targetRole} onChange={(event) => setTargetRole(event.target.value)} maxLength={160} placeholder="e.g. Frontend Engineer" className="mt-1 w-full border border-[#2C2B28] bg-[#22211F] px-3 py-2 text-xs text-brand-text" /></label><label className="text-[10px] text-brand-muted">Job description (optional)<textarea value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} maxLength={3000} rows={2} placeholder="Paste the relevant requirements" className="mt-1 w-full resize-y border border-[#2C2B28] bg-[#22211F] px-3 py-2 text-xs text-brand-text" /></label></div>}
-      {conversationError && <p role="alert" className="border-t border-[#7C4242] bg-[#281819] px-4 py-2 text-xs text-[#E7B5AD]">{conversationError}</p>}
+      {conversationError && <p role="alert" className="border-t border-[#7C4242] bg-[#281819] px-4 py-2 text-xs text-[#E7B5AD]">{conversationError} <button type="button" className="underline" onClick={() => { setConversationError(''); setReload(value => value + 1); }}>Reload history</button></p>}
 
       {/* Input Box Footer */}
       <div className={`copilot-composer ${compact ? 'is-compact' : ''}`}>

@@ -3,8 +3,8 @@ import { BookOpenCheck, ListChecks } from 'lucide-react';
 import SkillGapView from './SkillGapView';
 import RoadmapView from './RoadmapView';
 
-export default function CareerDevelopmentView({ setActiveTab }) {
-  const [section, setSection] = useState('skills');
+export default function CareerDevelopmentView({ setActiveTab, initialSection = 'skills' }) {
+  const [section, setSection] = useState(initialSection);
 
   return <div className="space-y-6" data-reveal>
     <header className="flex flex-col gap-5 border-b border-brand-border pb-5 sm:flex-row sm:items-end sm:justify-between">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAnalysis } from '../../store/useAnalysis';
 import { useAuth } from '../../auth/useAuth';
-import { checkHealth } from '../../services/api';
+import api, { checkHealth } from '../../services/api';
 import {
   Settings as SettingsIcon,
   User,
@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 
 export default function SettingsView() {
-  const { state, dispatch } = useAnalysis();
+  const [deletionError, setDeletionError] = useState('');
+  const { state, dispatch, storageKey, syncStatus } = useAnalysis();
   const { user, setAiConsent } = useAuth();
   const profile = state.userProfile || {};
 
@@ -181,14 +182,14 @@ export default function SettingsView() {
           <div className="space-y-1">
             <div className="text-xs font-bold text-brand-text flex items-center gap-2">
               <span className={`w-2 h-2 rounded-full ${systemHealth?.status === 'OK' ? 'bg-brand-success' : 'bg-red-400'}`} />
-              <span>Engine: {systemHealth?.ai || 'Checking backend…'}</span>
+              <span>Engine: {systemHealth?.mode === 'local' ? 'Local mode' : systemHealth?.hasApiKey ? 'Groq AI' : systemHealth ? 'Unavailable' : 'Checking backend…'}</span>
             </div>
             <p className="text-[11px] text-brand-muted">
               {systemHealth?.status !== 'OK'
                 ? 'The backend is unavailable. Reconnect before using analysis tools.'
                 : systemHealth.hasApiKey
-                  ? user?.aiConsent ? 'Groq processing is enabled for this account.' : 'Groq is configured. External AI processing is blocked until you consent.'
-                  : 'No AI key is configured. Analysis uses deterministic local heuristics and templates.'}
+                  ? user?.aiConsent ? 'Groq AI processing is enabled for this account.' : 'Groq is configured. External AI processing is blocked until you consent.'
+                  : 'Local analysis requires local mode on the server.'}
             </p>
           </div>
 
@@ -208,7 +209,7 @@ export default function SettingsView() {
           <span>Data Privacy & Portfolio Export</span>
         </h3>
         <p className="text-xs text-brand-muted">
-          Your workspace is saved to your account in the NamAI backend, with a browser cache on this device. Uploaded PDF files are processed in memory. If enabled and consented, resume text is sent to Groq for AI processing.
+          Workspace storage · {syncStatus}. Uploaded PDF files are processed in memory. If enabled and consented, resume text is sent to Groq for AI processing.
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -231,6 +232,24 @@ export default function SettingsView() {
           </button>
         </div>
       </div>
+      <details className="surface p-4">
+        <summary>Delete account</summary>
+        <p className="my-4">Permanently remove your account, workspace, analyses and conversations. Re-enter your password to confirm.</p>
+        <form onSubmit={async event => {
+          event.preventDefault();
+          const password = new FormData(event.currentTarget).get('password');
+          if (!window.confirm('Permanently delete this account and all its saved data?')) return;
+          try {
+            await api.delete('/auth/account', { data: { password } });
+            localStorage.removeItem(storageKey);
+            window.location.replace('/');
+          } catch (error) { setDeletionError(error.response?.data?.error || 'Deletion failed. Try again.'); }
+        }}>
+          <input required name="password" type="password" autoComplete="current-password" aria-label="Confirm password" className="field-control" />
+          <button className="mt-4 text-red-300">Delete permanently</button>
+          {deletionError && <p role="alert">{deletionError}</p>}
+        </form>
+      </details>
     </div>
   );
 }

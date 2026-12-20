@@ -1,210 +1,72 @@
-<!-- 🔥 HERO SECTION -->
-<h1 align="center">🤖 NamAI Career Copilot</h1>
+# NamAI Career Copilot
 
-<p align="center">
-  <b>AI-Powered Resume Analyzer & Career Assistant 🚀</b>
-</p>
+NamAI lets you review a resume, compare a job description, ask follow-up questions and track a career roadmap. The same Express service hosts the React app and its API.
 
-<p align="center">
-  Transform your resume into <b>career insights, job matches, and growth strategies</b>
-</p>
+**Live demo** — [add deployed URL]
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Frontend-React-blue?style=for-the-badge&logo=react"/>
-  <img src="https://img.shields.io/badge/Backend-Node.js-green?style=for-the-badge&logo=node.js"/>
-  <img src="https://img.shields.io/badge/AI-Groq%20LLM-purple?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Status-Active-success?style=for-the-badge"/>
-</p>
+**Screenshots** — [add Overview, resume comparison and Copilot captures using synthetic data]
 
----
-
-## 🎬 Product Demo
-
-<p align="center">
-<video src="Video/NamAI Carrer CoPilot Working Video.mp4" width="850" controls autoplay loop muted></video>
-</p>
-
-<p align="center">
-  ⚡ <b>Upload Resume → Analyze → Get Insights → Match Jobs → Chat with AI</b>
-</p>
-
----
-
-## 🖼️ Product Screens
-
-<p align="center">
-
-<img src="Screenshots/home1.png" width="420"/>  <img src="Screenshots/home2.png" width="420"/>
-
-<img src="Screenshots/home3.png" width="420"/>  <img src="Screenshots/upload.png" width="420"/>
-
-<img src="Screenshots/dash1.png" width="420"/>  <img src="Screenshots/dash2.png" width="420"/>
-
-<img src="Screenshots/dashchatbot.png" width="600"/>
-
-</p>
-
----
-
-## ✨ Product Highlights
-
-<div align="center">
-
-| 🚀 Feature | 💡 What It Does |
-|----------|----------------|
-| 📄 Resume Upload | Drag & drop PDF → instant processing |
-| 📊 Resume Score | AI evaluates resume quality |
-| 📈 Skill Analysis | Visual skill strengths & gaps |
-| 💼 Job Matching | Find best-fit roles |
-| 🧭 Roadmap | Personalized learning path |
-| 🤖 AI Chat | Career advice using LLM |
-
-</div>
-
----
-
-## 🧠 AI Workflow
+## Architecture
 
 ```mermaid
-flowchart TD
-A[Upload Resume] --> B[Extract Text]
-B --> C[Skill Analysis]
-C --> D[Resume Score]
-D --> E[Job Matching]
-E --> F[AI Career Chat]
+flowchart LR
+  Browser[React 18 · Vite · Tailwind · GSAP] -->|HTTPS and session cookie| API[Node · Express 4]
+  API -->|static files| Dist[frontend/dist]
+  API -->|Mongoose 9| Atlas[(MongoDB Atlas)]
+  API -->|PDF in memory| Parser[pdf-parse]
+  API --> Local[Local scoring]
+  API -->|consented context via OpenAI SDK| Groq
 ```
 
----
+## Development
 
-## 🏗️ System Design
+Use Node 24 LTS with npm, or Node 22.13+. Run these from the repository root.
 
-```
-👤 User
-   ↓
-🎨 Frontend (React + Tailwind)
-   ↓
-⚙️ Backend (Node + Express)
-   ↓
-📄 Resume Parser (pdf-parse)
-   ↓
-🧠 Skill Extraction Engine
-   ↓
-🤖 Groq AI Model
-   ↓
-📊 Career Insights + Chat
+```sh
+npm ci --prefix backend
+npm ci --prefix frontend
+cp backend/.env.example backend/.env
+npm --prefix backend run dev
 ```
 
----
+Set the database URI in backend/.env before starting the server. For offline development set DATABASE_DRIVER=sqlite and leave GROQ_API_KEY empty with AI_MODE=local. SQLite requires the optional native module. In a second terminal run `npm --prefix frontend run dev` and open http://localhost:5173. Vite proxies /api to the backend PORT (default 5001). For a custom backend port set NAMAI_BACKEND_URL in the Vite process. Leave VITE_API_URL unset for same-origin requests.
 
-## 🧪 Sample Output
+See [backend settings and routes](backend/README.md). With a key configured, external AI requires account consent. Prompts and resume context go to Groq. Local heuristics run on the server. Copilot requires Groq.
 
-```diff
-+ Resume Score: 88 / 100
+## Production
 
-# Strengths
-✔ React
-✔ JavaScript
+Configure MONGODB_URI, FRONTEND_URL (exact public HTTPS origin) and GROQ_API_KEY in the service environment. Allow the host's outbound IPs in Atlas Network Access and grant the database user access to the application database. Use a transaction-capable MongoDB deployment and terminate HTTPS at one trusted proxy. Set PORT if required by the host.
 
-# Skill Gaps
-- Node.js
-- System Design
-
-# Recommended Role
-👉 Frontend Developer (92% match)
-```
-
----
-
-## 🚀 Run Locally
-
-```bash
-# Clone
-git clone https://github.com/yourusername/namai-career-copilot.git
-
-# Backend
-cd backend
-npm install
+```sh
+npm run build
 npm start
-
-# Frontend
-cd frontend
-npm install
-npm run dev
 ```
 
----
+The root build installs both lockfiles and builds the SPA. Express serves the assets and API together. GET /api/health returns 200 when the database responds and 503 when unavailable. No separate frontend host is needed.
 
-## ⚙️ Tech Stack
+On Render, import render.yaml as a Blueprint and supply the three private settings above. For Docker, create a private production env file outside the build context with PORT=5001 and the settings above.
 
-<div align="center">
-
-| Layer | Technologies |
-|------|-------------|
-| 🎨 Frontend | React, Vite, Tailwind, Recharts |
-| ⚙️ Backend | Node.js, Express, Multer |
-| 🤖 AI | Groq API (LLM) |
-| 📄 Parsing | pdf-parse |
-
-</div>
-
----
-
-## 📊 Project Impact
-
-> 💡 This project helps users make smarter career decisions using AI
-
-- 🚀 Faster resume evaluation  
-- 📊 Clear skill gap visibility  
-- 💼 Better job targeting  
-- 🧠 Guided career growth  
-
----
-
-## 🧩 Problem → Solution
-
-**Problem ❌**
-- No resume feedback  
-- No clear career path  
-- Skill gaps unknown  
-
-**Solution ✅**
-- AI Resume Analysis  
-- Job Matching Engine  
-- Career Guidance Chatbot  
-
----
-
-## 📁 Structure
-
-```
-NamAI-Career-Copilot/
-│
-├── backend/
-├── frontend/
-├── images/
-├── demo.gif
-└── README.md
+```sh
+docker build -t namai .
+docker run --rm --env-file ../namai.production.env -p 5001:5001 namai
 ```
 
----
+## Verification
 
-## 🔮 Future Enhancements
+```sh
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix backend test
+npm --prefix backend run verify:services
+node backend/scripts/production-smoke.js --live
+```
 
-- 🧠 ATS Resume Checker  
-- 🎤 AI Mock Interviews  
-- 🔗 LinkedIn Analyzer  
-- 🌍 Job API Integration  
+The last two checks contact Atlas and Groq with synthetic data and use provider quota. For the Chrome journey install playwright-core with `npm install --no-save --prefix backend playwright-core` and run `node backend/scripts/production-smoke.js --browser` with Chrome installed. Leave port 5089 free.
 
----
+## Known limitations
 
-## 👨‍💻 Author
-
-**Namandip Raj**
-
-🚀 AI Developer | Full Stack Engineer  
-
----
-
-<p align="center">
-  ⭐ <b>Star this repo if you like it!</b>
-</p>
+- Scores are heuristic estimates. Job comparisons depend on supplied text. Review generated suggestions for accuracy.
+- PDFs require selectable text and must fit 5 MB. Analysis uses the first 16,000 characters. No OCR.
+- Autosave uses a 1 MB request limit. Concurrent edits use the last saved state. Browser caches can remain on other devices after deletion.
+- Quotas use per-process memory. Restarting resets them and multiple instances require shared counters.
+- Local verification does not cover hosted TLS, Docker runtime or Render configuration.

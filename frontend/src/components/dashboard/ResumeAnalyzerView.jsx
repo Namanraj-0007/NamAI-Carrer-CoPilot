@@ -26,7 +26,7 @@ function readableRequestError(error, fallback) {
   return fallback;
 }
 
-export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
+export default function ResumeAnalyzerView({ setActiveTab, openCopilot, compact }) {
   const { state, dispatch } = useAnalysis();
   const analysis = state.analysis;
 
@@ -34,6 +34,7 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
   const [pasteText, setPasteText] = useState('');
   const [loading, setLoading] = useState(false);
   const [stepText, setStepText] = useState('');
+  const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState(null);
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [previewText, setPreviewText] = useState('');
@@ -45,7 +46,7 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
-  const runAnalysis = async (text) => {
+  const runAnalysis = async (text, truncated = false) => {
     setPreviewText(text.slice(0, 2400));
     setLoading(true);
     setError(null);
@@ -54,7 +55,7 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
       setStepText('Running AI heuristic and semantic skill parsing...');
       const res = await analyzeResume(text);
       if (res && res.analysis) {
-        dispatch({ type: 'ANALYSIS_SUCCESS', payload: res.analysis });
+        dispatch({ type: 'ANALYSIS_SUCCESS', payload: { ...res.analysis, analyzedAt: Date.now(), truncated } });
       } else {
         throw new Error('Analysis failed to return structured data');
       }
@@ -93,8 +94,9 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
       if (!uploadRes.text) {
         throw new Error('Could not extract readable text from PDF. Try copy-pasting the text.');
       }
+      setTruncated(uploadRes.truncated);
       setPreviewText(uploadRes.text.slice(0, 2400));
-      await runAnalysis(uploadRes.text);
+      await runAnalysis(uploadRes.text, uploadRes.truncated);
     } catch (err) {
       setError(readableRequestError(err, 'PDF processing failed. You can paste the text manually.'));
       setLoading(false);
@@ -116,6 +118,15 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
     }
     runAnalysis(pasteText.trim());
   };
+
+  if (compact) return <section className="overview-section text-center">
+    <div {...getRootProps()} className="cursor-pointer rounded-lg border border-dashed border-brand-muted p-8">
+      <input {...getInputProps()} />
+      <UploadCloud className="mx-auto mb-2" />
+      {loading ? stepText : 'Drop a resume PDF here or browse files · up to 5 MB'}
+    </div>
+    {error && <p role="alert">{error} <button onClick={() => setActiveTab('analyzer')}>Retry in analyzer</button></p>}
+  </section>;
 
   return (
     <div className="space-y-6">
@@ -184,6 +195,7 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
 
         </div>
 
+        {(truncated || analysis?.truncated) && <p role="status">Only the first 16,000 characters were analyzed.</p>}
         {error && (
           <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-3 mb-6">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
@@ -305,6 +317,19 @@ export default function ResumeAnalyzerView({ setActiveTab, openCopilot }) {
               </div>
             </div>
 
+            <details className="text-sm text-brand-muted">
+              <summary className="cursor-pointer text-brand-text">What would raise this estimate?</summary>
+              <ul className="mt-2 list-disc pl-4">
+                {Object.entries({
+                  keyword_score: 'Name relevant tools you have used in projects.',
+                  impact_score: 'Include measurable outcomes you can verify.',
+                  formatting_score: 'Use clear headings for skills, education, projects and experience.',
+                  action_verbs_score: 'Start bullets with the action you performed.'
+                }).filter(([key]) => analysis.ats_breakdown?.[key] < 100)
+                  .sort(([a],[b]) => analysis.ats_breakdown[a] - analysis.ats_breakdown[b])
+                  .map(([key, hint]) => <li key={key}>{hint}</li>)}
+              </ul>
+            </details>
             {/* Sub-Scores Matrix */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="p-4 rounded-2xl bg-[#161615] border border-[#2C2B28]">

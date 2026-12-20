@@ -52,7 +52,7 @@ export default function ResumeBuilderView() {
         updateResume({ summary: res.summary });
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
     } finally {
       setGeneratingSummary(false);
     }
@@ -78,7 +78,7 @@ export default function ResumeBuilderView() {
         updateResume({ experience: updatedExp });
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
     } finally {
       setImprovingBulletId(null);
     }

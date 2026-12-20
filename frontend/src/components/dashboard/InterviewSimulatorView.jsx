@@ -47,7 +47,7 @@ export default function InterviewSimulatorView({ setActiveTab }) {
         setAnswer('');
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
       setError('Could not retrieve next question. Please try again.');
     } finally {
       setLoadingQuestion(false);
@@ -85,12 +85,13 @@ export default function InterviewSimulatorView({ setActiveTab }) {
             score: res.evaluation.overallScore,
             category,
             role,
+            savedAt: Date.now(),
             date: new Date().toLocaleDateString()
           }
         });
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
       setError('Evaluation failed. Please try again.');
     } finally {
       setEvaluating(false);

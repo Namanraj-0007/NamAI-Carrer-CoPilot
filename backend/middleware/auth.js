@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'namai_session';
 function getCookieValue(req, name) {
   const cookieHeader = req.headers.cookie || '';
   const pair = cookieHeader.split(';').map((value) => value.trim()).find((value) => value.startsWith(`${name}=`));
-  return pair ? decodeURIComponent(pair.slice(name.length + 1)) : null;
+  return pair ? pair.slice(name.length + 1) : null;
 }
 
 function hashToken(token) {

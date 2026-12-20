@@ -3,16 +3,22 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'namai-qa-'));
+let tempDirectory;
+if (require.main === module) {
+tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'namai-qa-'));
 process.env.DATABASE_PATH = path.join(tempDirectory, 'test.sqlite');
 process.env.GROQ_API_KEY = '';
 process.env.NODE_ENV = 'development';
 process.env.DATABASE_DRIVER = 'sqlite';
+process.env.AI_LIMIT = '6';
 process.env.AI_MODE = 'local';
+}
 
 function makePdf(text) {
   const safeText = text.replace(/[()\\]/g, '\\$&');
-  const stream = `BT /F1 12 Tf 72 720 Td (${safeText}) Tj ET`;
+  // Keep fixture text inside the page. PDF.js skips glyphs beyond the media box.
+  const lines = safeText.match(/.{1,130}/g) || [''];
+  const stream = 'BT /F1 4 Tf 20 770 Td 5 TL ' + lines.map(line => '(' + line + ') Tj T*').join(' ') + ' ET';
   const objects = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
     '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
@@ -53,12 +59,19 @@ async function run() {
 
   try {
     const syntheticPdf = makePdf('Synthetic Resume PDF');
-    const parserResult = await require('pdf-parse')(new Uint8Array(syntheticPdf), { version: 'v2.0.550' });
-    assert(parserResult.text.includes('Synthetic Resume PDF'), 'Raw parser accepts the generated PDF');
+    const parser = new (require('pdf-parse').PDFParse)({ data: new Uint8Array(syntheticPdf), isEvalSupported: false });
+    try {
+      assert((await parser.getText()).text.includes('Synthetic Resume PDF'), 'Raw parser accepts the generated PDF');
+    } finally { await parser.destroy(); }
 
+    assert.strictEqual((await request('/health')).status, 503);
+    await db.connect();
+    const unknown = await request('/unknown');
+    assert.strictEqual(unknown.status, 404);
+    assert.deepStrictEqual(await unknown.json(), { error: 'API route not found.' });
     const health = await request('/health');
     assert.strictEqual(health.status, 200);
-    assert.strictEqual((await health.json()).auth, true);
+    assert.deepStrictEqual(await health.json(), { status: 'OK', mode: 'local', aiConfigured: false });
     assert.strictEqual((await request('/auth/data')).status, 401, 'Workspace data is protected');
     assert.strictEqual((await request('/analyzeResume', { method: 'POST', body: { text: 'synthetic' } })).status, 401, 'Resume analysis is protected');
 
@@ -90,6 +103,10 @@ async function run() {
     const secondSignup = await request('/auth/register', { method: 'POST', body: { email: `other-${Date.now()}@example.test`, fullName: 'Second Candidate', password } });
     assert.strictEqual(secondSignup.status, 201);
     const secondCookie = sessionCookie(secondSignup);
+    process.env.GROQ_API_KEY = 'test-only';
+    assert.strictEqual((await request('/chat', { method: 'POST', cookie: secondCookie, body: {message: 'Hello'} })).status, 403);
+    process.env.GROQ_API_KEY = '';
+    assert.strictEqual((await request('/auth/logout', { method:'POST', cookie: secondCookie, headers:{origin:'https://untrusted.example'} })).status, 403);
     assert.strictEqual((await (await request('/auth/data', { cookie: secondCookie })).json()).state, null, 'Account data is isolated by user');
     assert.deepStrictEqual((await (await request('/copilot/conversations', { cookie: secondCookie })).json()).conversations, [], 'Conversation access is isolated by user');
 
@@ -126,6 +143,16 @@ async function run() {
     assert.strictEqual(pdfResponse.status, 200, `Text PDF upload and extraction work: ${pdfResult.error || ''}`);
     assert(pdfResult.text.includes('Synthetic Resume PDF'));
 
+    for (const [content, expected] of [[Buffer.from('not pdf'),400], [makePdf(' '),422], [makePdf('a'.repeat(16100)),200]]) {
+      const form = new FormData();
+      form.append('resume',new Blob([content], {type:'application/pdf'}),'test.pdf');
+      const response = await request('/uploadResume',{method:'POST', cookie:loginCookie, body:form});
+      assert.strictEqual(response.status,expected);
+      if (expected === 200) {
+        const result = await response.json();
+        assert(result.truncated && result.originalLength > 16000 && result.text.length === 16000);
+      }
+    }
     const invalidFileForm = new FormData();
     invalidFileForm.append('resume', new Blob(['not a pdf'], { type: 'text/plain' }), 'not-a-pdf.txt');
     assert.strictEqual((await request('/uploadResume', { method: 'POST', cookie: loginCookie, body: invalidFileForm })).status, 400);
@@ -134,6 +161,19 @@ async function run() {
     assert.strictEqual(jobMatch.status, 200);
     const invalidMatch = await request('/matchJobDescription', { method: 'POST', cookie: loginCookie, body: { resumeSkills: 12, jobDescription: 'React developer' } });
     assert.strictEqual(invalidMatch.status, 400, 'Invalid input types return client errors');
+
+    const limited = await request('/chat', {method:'POST', cookie:loginCookie, body:{message:'test'}});
+    assert.strictEqual(limited.status, 429);
+    assert(Number(limited.headers.get('retry-after')) > 0);
+    assert.strictEqual((await request('/jobMatches?skills='+'x,'.repeat(101),{cookie:loginCookie})).status,400);
+    const blank = new FormData();
+    blank.append('resume', new Blob([], {type:'application/pdf'}), 'blank.pdf');
+    assert.strictEqual((await request('/uploadResume',{method:'POST',body:blank,cookie:loginCookie})).status,422);
+    const remove = password => request('/auth/account',{method:'DELETE',cookie:secondCookie,body:{password}});
+    assert.strictEqual((await remove('incorrect')).status,403);
+    assert.strictEqual((await remove(password)).status,200);
+    assert.strictEqual((await request('/auth/me',{cookie:secondCookie})).status,401);
+    assert.strictEqual((await request('/auth/me',{cookie:loginCookie})).status,200);
 
     const logout = await request('/auth/logout', { method: 'POST', cookie: loginCookie });
     assert.strictEqual(logout.status, 200);
@@ -150,7 +190,8 @@ async function run() {
   }
 }
 
-run().catch((error) => {
+module.exports = { makePdf };
+if (require.main === module) run().catch((error) => {
   console.error('❌ Integration QA failed:', error);
   process.exitCode = 1;
 });

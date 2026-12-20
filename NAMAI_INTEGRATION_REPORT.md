@@ -1,3 +1,5 @@
+> Historical snapshot. See README.md and NAMAI_RELEASE_REPORT.md for current behavior and verification.
+
 # NamAI Career Copilot Integration Report
 
 Date: 2026-12-20

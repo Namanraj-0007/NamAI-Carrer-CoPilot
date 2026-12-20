@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAnalysis } from '../store/useAnalysis';
-import { checkHealth } from '../services/api';
 import Sidebar from '../components/dashboard/Sidebar';
 const OverviewView = lazy(() => import('../components/dashboard/OverviewView'));
 const SavedAnalysesView = lazy(() => import('../components/dashboard/SavedAnalysesView'));
@@ -10,8 +9,6 @@ const JobMatcherView = lazy(() => import('../components/dashboard/JobMatcherView
 const AskAIView = lazy(() => import('../components/dashboard/AskAIView'));
 const ResumeBuilderView = lazy(() => import('../components/dashboard/ResumeBuilderView'));
 const CoverLetterView = lazy(() => import('../components/dashboard/CoverLetterView'));
-const SkillGapView = lazy(() => import('../components/dashboard/SkillGapView'));
-const RoadmapView = lazy(() => import('../components/dashboard/RoadmapView'));
 const InterviewSimulatorView = lazy(() => import('../components/dashboard/InterviewSimulatorView'));
 const ApplicationTrackerView = lazy(() => import('../components/dashboard/ApplicationTrackerView'));
 const SettingsView = lazy(() => import('../components/dashboard/SettingsView'));
@@ -32,28 +29,29 @@ export default function Dashboard() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(() => window.matchMedia('(min-width: 1440px)').matches);
   const [copilotWidth, setCopilotWidth] = useState(360);
-  const [systemHealth, setSystemHealth] = useState(null);
   const resizeStart = useRef(null);
 
   // Sync tab with URL query parameter
   const setActiveTab = (tabId) => {
-    if (tabId === 'ask-ai') setCopilotOpen(false);
+    if (tabId === 'ask-ai') { setCopilotOpen(true); return; }
     setActiveTabState(tabId);
     setSearchParams({ tab: tabId });
     dispatch({ type: 'SET_ACTIVE_TAB', payload: tabId });
   };
 
   useEffect(() => {
+    if (activeTab === 'ask-ai' || tabFromUrl === 'ask-ai') {
+      setCopilotOpen(true);
+      setActiveTabState('overview');
+      setSearchParams({ tab: 'overview' }, { replace: true });
+      return;
+    }
     if (tabFromUrl && tabFromUrl !== activeTab) {
       setActiveTabState(tabFromUrl);
     }
-  }, [tabFromUrl, activeTab]);
+  }, [tabFromUrl, activeTab, setSearchParams]);
 
-  useEffect(() => {
-    let active = true;
-    checkHealth().then((health) => { if (active) setSystemHealth(health); });
-    return () => { active = false; };
-  }, []);
+
 
   // Render the current active view component
   const renderActiveView = () => {
@@ -66,18 +64,15 @@ export default function Dashboard() {
         return <SavedAnalysesView setActiveTab={setActiveTab} />;
       case 'matcher':
         return <JobMatcherView />;
-      case 'ask-ai':
-        return <AskAIView setActiveTab={setActiveTab} />;
+
       case 'builder':
         return <ResumeBuilderView />;
       case 'cover-letter':
         return <CoverLetterView setActiveTab={setActiveTab} />;
       case 'skill-gap':
-        return <SkillGapView setActiveTab={setActiveTab} />;
       case 'roadmap':
-        return <RoadmapView setActiveTab={setActiveTab} />;
       case 'development':
-        return <CareerDevelopmentView setActiveTab={setActiveTab} />;
+        return <CareerDevelopmentView key={activeTab} initialSection={activeTab === 'roadmap' ? 'roadmap' : 'skills'} setActiveTab={setActiveTab} />;
       case 'interview':
         return <InterviewSimulatorView setActiveTab={setActiveTab} />;
       case 'tracker':
@@ -90,7 +85,9 @@ export default function Dashboard() {
   };
 
   const candidateName = state.analysis?.candidate_name || state.userProfile?.fullName || 'Candidate';
-  const pageTitles = { overview: 'Overview', analyzer: 'Resume intelligence', 'saved-analyses': 'Saved analyses', matcher: 'Job description match', development: 'Skill gap analysis', 'ask-ai': 'Conversations', builder: 'Resume builder', 'cover-letter': 'Cover letter', 'skill-gap': 'Skill gap analysis', roadmap: 'Career roadmap', interview: 'Interview preparation', tracker: 'Applications', settings: 'Settings' };
+  const pageTitles = React.useMemo(() => ({ overview: 'Overview', analyzer: 'Resume intelligence', 'saved-analyses': 'Saved analyses', matcher: 'Job description match', development: 'Career development', builder: 'Resume builder', 'cover-letter': 'Cover letter', 'skill-gap': 'Skill gap analysis', roadmap: 'Career roadmap', interview: 'Interview preparation', tracker: 'Applications', settings: 'Settings' }), []);
+
+  useEffect(() => { document.title = (pageTitles[activeTab] || 'Overview') + ' | NamAI'; }, [activeTab, pageTitles]);
 
   const handleResizeStart = (event) => {
     resizeStart.current = { x: event.clientX, width: copilotWidth };
@@ -106,7 +103,7 @@ export default function Dashboard() {
     <div className="workspace-shell flex h-dvh overflow-hidden antialiased" style={{ '--copilot-column': copilotOpen ? `${copilotWidth}px` : '0px' }}>
       {/* Sidebar Navigation */}
       <Sidebar
-        activeTab={activeTab}
+        activeTab={['skill-gap','roadmap'].includes(activeTab) ? 'development' : activeTab}
         setActiveTab={setActiveTab}
         mobileOpen={mobileSidebarOpen}
         setMobileOpen={setMobileSidebarOpen}
@@ -128,16 +125,15 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            {systemHealth?.status === 'OK' && <span className="hidden border border-brand-border px-2.5 py-1.5 text-[9px] font-mono text-brand-muted md:inline-flex" title={systemHealth.hasApiKey ? 'Groq AI is configured' : 'Using local heuristic and template responses'}>{systemHealth.hasApiKey ? 'Groq AI' : 'Local mode'}</span>}
-            <button
+            {activeTab !== 'overview' && <button
               onClick={() => setActiveTab('analyzer')}
               className="workspace-primary min-h-9"
             >
               <FileText className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Analyze resume</span><span className="sm:hidden">Analyze</span>
-            </button>
+            </button>}
 
-            <button type="button" onClick={() => setCopilotOpen((open) => !open)} aria-expanded={copilotOpen} aria-controls="workspace-copilot" className={`workspace-copilot-toggle ${copilotOpen ? 'is-open' : ''}`}><MessageSquareText size={15} /><span className="hidden sm:inline">Copilot</span></button>
+            <button type="button" aria-label="Copilot" onClick={() => setCopilotOpen((open) => !open)} aria-expanded={copilotOpen} aria-controls="workspace-copilot" className={`workspace-copilot-toggle ${copilotOpen ? 'is-open' : ''}`}><MessageSquareText size={15} /><span className="hidden sm:inline">Copilot</span></button>
             <button type="button" onClick={() => setActiveTab('settings')} aria-label={`Account settings for ${candidateName}`} className="workspace-account-button">{candidateName.charAt(0).toUpperCase()}</button>
           </div>
         </header>
@@ -145,7 +141,7 @@ export default function Dashboard() {
         {/* View Container */}
         <main className="workspace-content min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
           <AIConsentNotice />
-          <Suspense fallback={<div className="py-12 text-center text-sm text-brand-muted">Loading section…</div>}>
+          <Suspense fallback={<div role="status" aria-label="Loading" className="h-48 rounded-lg bg-[#22211F] motion-safe:animate-pulse" />}>
             {renderActiveView()}
           </Suspense>
         </main>

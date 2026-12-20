@@ -45,7 +45,7 @@ export default function CoverLetterView({ setActiveTab }) {
         setCoverLetter(res.coverLetter);
       }
     } catch (err) {
-      console.error(err);
+      if (err.response?.data?.error) err.message = err.response.data.error;
     } finally {
       setLoading(false);
     }
@@ -78,6 +78,7 @@ export default function CoverLetterView({ setActiveTab }) {
       company,
       jobTitle,
       content: coverLetter,
+      savedAt: Date.now(),
       date: new Date().toLocaleDateString()
     };
     dispatch({ type: 'SAVE_COVER_LETTER', payload: item });

@@ -84,6 +84,7 @@ function reducer(state, action) {
         ...state, 
         loading: false, 
         analysis,
+        roadmapProgress: JSON.stringify(analysis.roadmap) === JSON.stringify(state.analysis?.roadmap) ? state.roadmapProgress : {},
         jobMatches: analysis.jobMatches || state.jobMatches,
         resumeBuilderData: updatedBuilder,
         userProfile: {
@@ -232,6 +233,7 @@ export function AnalysisProvider({ children, user }) {
   const storageKey = userId ? `${STORAGE_KEY}_${userId}` : `${STORAGE_KEY}_guest`;
   const [state, dispatch] = useReducer(reducer, { user, storageKey }, ({ user: currentUser, storageKey: currentStorageKey }) => createInitialState(currentUser, currentStorageKey));
   const [persistenceReady, setPersistenceReady] = useState(!userId);
+  const [syncStatus, setSyncStatus] = useState('Browser only');
   const [remoteSyncEnabled, setRemoteSyncEnabled] = useState(false);
 
   useEffect(() => {
@@ -276,7 +278,13 @@ export function AnalysisProvider({ children, user }) {
     catch (error) { console.warn('Could not cache workspace state:', error); }
     if (!userId || !remoteSyncEnabled) return undefined;
     const timer = window.setTimeout(() => {
-      api.put('/auth/data', { state: toSave }).catch((error) => console.error('Could not save workspace data:', error.message));
+      const body = { state: toSave };
+      if (new Blob([JSON.stringify(body)]).size > 1048576) {
+        setSyncStatus('Browser only — workspace exceeds 1 MB');
+        return;
+      }
+      api.put('/auth/data', body).then(() => setSyncStatus('Saved to server and browser'))
+        .catch(() => setSyncStatus('Server save failed — check your connection'));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [
@@ -299,6 +307,6 @@ export function AnalysisProvider({ children, user }) {
   ]);
 
   if (user && !persistenceReady) return <div className="min-h-screen bg-[#0A0B0B] flex items-center justify-center text-sm text-brand-muted">Loading your saved workspace…</div>;
-  return <AnalysisContext.Provider value={{ state, dispatch, remoteSyncEnabled }}>{children}</AnalysisContext.Provider>;
+  return <AnalysisContext.Provider value={{ state, dispatch, remoteSyncEnabled, syncStatus, storageKey }}>{children}</AnalysisContext.Provider>;
 }
 

@@ -188,6 +188,11 @@ function analyzeResume(resumeText) {
   // 4. Skills Extraction
   const { detectedByCategory, allSkillsFlat } = extractCategorizedSkills(text);
 
+  const frontendCount = detectedByCategory.Frontend?.length || 0;
+  const backendCount = detectedByCategory.Backend?.length || 0;
+  const cloudCount = detectedByCategory['Cloud & DevOps']?.length || 0;
+  const dataCount = allSkillsFlat.filter(skill => ['machine learning','data pipeline','sql','python'].includes(skill)).length;
+
   // 5. Determine Primary Specialization / Domain
   let domain = 'Full Stack Development';
   if (/\b(frontend|front-end)\s*(developer|engineer|specialist)?\b/i.test(lowerText)) {
@@ -312,7 +317,7 @@ function analyzeResume(resumeText) {
   const recommended_roles = jobMatches.slice(0, 3).map(j => j.name);
 
   // 15. Executive Summary
-  const executive_summary = `The resume text suggests a ${verdictQuality(resume_score)} profile for ${domain} (${experience_level} stage). The local heuristic detected ${allSkillsFlat.length} technical skills and estimated an ATS-style score of ${resume_score}/100. Consider adding ${missing_skills.slice(0, 2).join(' and ') || 'role-specific skills'} and documenting outcomes you can verify.`;
+  const executive_summary = `The resume text suggests a ${verdictQuality(resume_score)} profile for ${domain} (${experience_level} stage). The local heuristic detected ${allSkillsFlat.length} technical skills and estimated a local score of ${resume_score}/100. Consider adding ${missing_skills.slice(0, 2).join(' and ') || 'role-specific skills'} and documenting outcomes you can verify.`;
 
   return {
     candidate_name: contact.candidate_name,

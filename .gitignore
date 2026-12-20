@@ -4,6 +4,23 @@ npm-debug.log*
 
 # Env
 .env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.db-*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+credentials*.json
+service-account*.json
+secrets/
+*.har
+*.dump
+*.bak
 .env.local
 .env.*.local
 

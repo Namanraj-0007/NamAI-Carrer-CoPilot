@@ -9,7 +9,9 @@ let sqlite;
 
 function openSqlite() {
   if (sqlite) return sqlite;
-  const Database = require('better-sqlite3');
+  let Database;
+  try { Database = require('better-sqlite3'); }
+  catch { throw new Error('SQLite mode requires the optional better-sqlite3 package.'); }
   const dataDirectory = path.join(__dirname, 'data');
   fs.mkdirSync(dataDirectory, { recursive: true });
   const configuredPath = process.env.DATABASE_PATH;
@@ -192,4 +194,29 @@ async function deleteConversation(userId, id) {
   return (await Conversation.deleteOne({ user_id: userId, _id: id })).deletedCount > 0;
 }
 
-module.exports = { connect, close, createUser, findUserByEmail, findUserById, createSession, findSession, deleteSession, setAiConsent, getWorkspace, saveWorkspace, getCachedAnalysis, saveAnalysis, listAnalyses, createConversation, listConversations, getConversation, appendConversationMessages, deleteConversation, useSqlite };
+async function deleteAccount(id) {
+  if (useSqlite) {
+    const db = openSqlite();
+    return db.transaction(() => {
+      db.prepare('DELETE FROM resume_analyses WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM conversations WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    })();
+  }
+  await mongoose.connection.transaction(async session => {
+    for (const model of [Session, ResumeAnalysis, Conversation]) await model.deleteMany({ user_id: id }, { session });
+    await Workspace.deleteOne({ _id: id }, { session });
+    await User.deleteOne({ _id: id }, { session });
+  });
+}
+
+async function ready() {
+  try {
+    if (useSqlite) return !!sqlite?.open && sqlite.prepare('SELECT 1').pluck().get() === 1;
+    if (mongoose.connection.readyState !== 1) return false;
+    await mongoose.connection.db.admin().ping({ timeoutMS: 2500 });
+    return true;
+  } catch { return false; }
+}
+
+module.exports = { deleteAccount, ready, connect, close, createUser, findUserByEmail, findUserById, createSession, findSession, deleteSession, setAiConsent, getWorkspace, saveWorkspace, getCachedAnalysis, saveAnalysis, listAnalyses, createConversation, listConversations, getConversation, appendConversationMessages, deleteConversation, useSqlite };

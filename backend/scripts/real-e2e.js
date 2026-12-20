@@ -6,13 +6,15 @@ const mongoose = require('mongoose');
 const { User, Session, Workspace, ResumeAnalysis, Conversation } = require('../models');
 
 dns.setServers((process.env.MONGODB_DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map((server) => server.trim()).filter(Boolean));
-const base = `http://127.0.0.1:${process.env.PORT || 5002}/api`;
+const base = `http://127.0.0.1:${process.env.PORT || 5001}/api`;
 const email = `qa-${crypto.randomUUID()}@example.test`;
 const password = `Synthetic-${crypto.randomBytes(8).toString('hex')}!`;
 
 function makePdf(text) {
   const safe = text.replace(/[()\\]/g, '\\$&').replace(/\r?\n/g, ' ');
-  const stream = `BT /F1 12 Tf 72 720 Td (${safe}) Tj ET`;
+  // Keep fixture text inside the page. PDF.js skips glyphs beyond the media box.
+  const lines = safe.match(/.{1,130}/g) || [''];
+  const stream = 'BT /F1 4 Tf 20 770 Td 5 TL ' + lines.map(line => '(' + line + ') Tj T*').join(' ') + ' ET';
   const objects = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
     '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
@@ -47,8 +49,8 @@ async function main() {
     const health = await request('/health');
     assert.strictEqual(health.status, 200);
     const healthData = await health.json();
-    assert.strictEqual(healthData.ai, 'Groq');
-    assert.strictEqual(healthData.database, 'mongodb');
+    assert.strictEqual(healthData.mode, 'groq');
+    assert.strictEqual(healthData.aiConfigured, true);
 
     step = globalThis.qaStep = 'signup';
     const signup = await request('/auth/register', { method: 'POST', body: { fullName: 'QA Candidate', email, password } });
